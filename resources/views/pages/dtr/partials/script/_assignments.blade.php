@@ -29,6 +29,20 @@
         });
     }
 
+    function refreshEvents(row) {
+        const select = row.querySelector('.event-select'); if (!select) return;
+        const area = areaForId(row.querySelector('.area-select')?.value);
+        const branchId = row.querySelector('.branch-select')?.value || '';
+        const branchObj = branchId ? (area?.branches || []).find(b => String(b.id) === String(branchId)) : null;
+        const date = row.querySelector('input[name$="[work_date]"]')?.value || row.querySelector('.work_date')?.value || '';
+        select.innerHTML = '<option value="">No Event</option>';
+        // Events are area/date based. Company selection is not required for event attendance.
+        (area?.company_events || []).filter(ev => (!ev.branch_id || String(ev.branch_id) === String(branchId)) && date && date >= String(ev.start_date).substring(0,10) && date <= String(ev.end_date).substring(0,10)).forEach(ev => {
+            const opt = document.createElement('option'); opt.value = ev.id; opt.textContent = ev.name + (ev.payment_handling === 'paid_on_day' ? ' (Paid on day)' : ''); select.appendChild(opt);
+        });
+        select.disabled = select.options.length < 2;
+    }
+
     function applyAreaToRow(row, areaId, companyId = '', branchId = '') {
         const area = areaForId(areaId);
         const branch = row.querySelector('.branch-select');
@@ -40,8 +54,10 @@
         } else if (company) {
             company.disabled = !area || !area.assigned_companies || area.assigned_companies.length === 0;
         }
+        refreshEvents(row);
     }
 
+    $(document).on('change', '.company-select, .work_date', function () { refreshEvents(this.closest('tr')); });
     $(document).on('change', '.area-select', function () {
         const row = this.closest('tr');
         applyAreaToRow(row, this.value);
@@ -55,6 +71,7 @@
             const area = areaForId(this.closest('tr').querySelector('.area-select').value);
             fillCompanies(company, area);
         }
+        refreshEvents(this.closest('tr'));
     });
 
     $('#user_id').on('change', function () {

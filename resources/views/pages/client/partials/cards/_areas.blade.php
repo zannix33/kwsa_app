@@ -67,13 +67,15 @@
                         <td class="client-region-cell">
                             {{ optional($area->region)->code }}
                             @if($area->region) - {{ $area->region->name }} @else - @endif
+                            <div class="small text-muted">{{ $area->region_type ?: 'NCR' }}</div>
                         </td>
                         <td class="text-center">
                             <button type="button" class="btn btn-sm btn-outline-primary btn-edit-area" style="white-space:nowrap; padding-left:.4rem; padding-right:.4rem;"
                                     data-id="{{ $area->id }}"
                                     data-name="{{ e($area->name) }}"
                                     data-description="{{ e($area->description) }}"
-                                    data-region-id="{{ $area->region_id }}">
+                                    data-region-id="{{ $area->region_id }}"
+                                    data-region-type="{{ $area->region_type ?: 'NCR' }}">
                                 <i class="fa fa-edit"></i> Edit
                             </button>
                         </td>

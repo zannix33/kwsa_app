@@ -19,6 +19,7 @@ class AreaController extends Controller
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'region_id' => 'nullable|exists:regions,id',
+            'region_type' => 'required|in:NCR,Provincial',
 
             // Temporary compatibility with the existing column.
             'rate' => 'nullable|string|max:255',
@@ -42,6 +43,7 @@ class AreaController extends Controller
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'region_id' => 'nullable|exists:regions,id',
+            'region_type' => 'required|in:NCR,Provincial',
 
             // Temporary compatibility with the existing column.
             'rate' => 'nullable|string|max:255',
@@ -267,6 +269,7 @@ class AreaController extends Controller
                         'name' => $area->name,
                         'description' => $area->description,
                         'region_id' => $area->region_id,
+                        'region_type' => $area->region_type ?: 'NCR',
                         'region_code' => optional($area->region)->code,
                         'region_name' => optional($area->region)->name,
                     ];

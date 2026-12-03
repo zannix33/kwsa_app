@@ -54,6 +54,7 @@
 
                     <th width="220">Branch</th>
                     <th width="220">Company (No Branch)</th>
+                    <th width="220">Event</th>
 
                     <th>Operation Start</th>
                     <th>Operation End</th>
@@ -152,6 +153,10 @@
                         </td>
 
 
+
+                        <td style="min-width: 180px;">
+                            <select name="records[{{ $loop->index }}][company_event_id]" class="form-control event-select" disabled><option value="">No Event</option></select>
+                        </td>
 
                         <td>
                             <input type="time"

@@ -12,6 +12,7 @@
 
         if (!editingAreaId) {
             $('#areaForm')[0].reset();
+            $('#areaRegionType').val('NCR');
             $('#area_id').val('');
             $('#areaModalLabel').text('Create Area');
             $('#areaForm button[type=submit]').html(editingAreaId ? '<i class="fa fa-save"></i> Update Area' : '<i class="fa fa-save"></i> Save Area');
@@ -122,6 +123,7 @@
         $('#area_id').val(editingAreaId);
         $('#areaName').val($button.attr('data-name'));
         $('#areaDescription').val($button.attr('data-description'));
+        $('#areaRegionType').val($button.attr('data-region-type') || 'NCR');
         $('#areaModalLabel').text('Edit Area');
         $('#areaForm button[type=submit]').html('<i class="fa fa-save"></i> Update Area');
         // Set this BEFORE showing the modal because show.bs.modal loads the region list.

@@ -33,14 +33,15 @@
 @foreach($areas as $area)
     @php
         $firstBranch = $area['branches'][0] ?? [];
-        $areaCompany = $companies->get($firstBranch['company_id'] ?? null);
-        $guardsForHeader = collect($area['branches'])->flatMap(fn($branch) => $branch['guards']);
+        $firstEvent = $area['events'][0] ?? [];
+        $areaCompany = $companies->get($firstBranch['company_id'] ?? ($firstEvent['company_id'] ?? null));
+        $guardsForHeader = collect($area['branches'] ?? [])->flatMap(fn($branch) => $branch['guards'] ?? []);
         $dailyRate = $guardsForHeader->count() ? $guardsForHeader->avg(fn($g) => (float)($g['billing_daily_rate'] ?? 0)) : 0;
         $monthlyRate = $guardsForHeader->count() ? $guardsForHeader->avg(fn($g) => (float)($g['contract_cost']['contract_cost_excluding_retirement'] ?? 0)) : 0;
         $govAmount = $guardsForHeader->count() ? $guardsForHeader->avg(fn($g) => (float)($g['contract_cost']['retirement_contribution'] ?? 0)) : 0;
         $adminHeader = $monthlyRate * .20;
         $monthlyAfterAdmin = $monthlyRate + $govAmount + $adminHeader;
-        $areaSum = $area['billing_totals'];
+        $areaSum = $area['billing_totals'] ?? [];
         $money = fn($value) => number_format((float)$value, 2);
         $hours = fn($value) => number_format((float)$value, 2);
     @endphp
@@ -56,7 +57,7 @@
             </colgroup>
             <tr>
                 <td class="label">Company:</td>
-                <td class="value">{{ $areaCompany->name ?? ($firstBranch['company_name'] ?? '') }}</td>
+                <td class="value">{{ $areaCompany->name ?? ($firstBranch['company_name'] ?? ($firstEvent['company_name'] ?? '')) }}</td>
                 <td colspan="3"></td>
             </tr>
             <tr>
@@ -180,6 +181,26 @@
                 @endforeach
 
             @endforeach
+            @if(!empty($area['events']))
+                <tr class="branch-heading"><td colspan="35">COMPANY EVENTS — SEPARATE BILLING CATEGORY</td></tr>
+                @foreach($area['events'] as $event)
+                    @foreach(($event['guards'] ?? []) as $eventGuard)
+                        @php $eventBilling = $eventGuard['billing'] ?? []; @endphp
+                        <tr>
+                            <td class="left">EVENT: {{ $event['event_name'] ?? 'Company Event' }}</td>
+                            <td class="left">{{ $eventGuard['guard_name'] ?? '' }}</td>
+                            <td></td><td></td>
+                            <td>{{ $hours($eventBilling['attended_days'] ?? $eventGuard['attended_days'] ?? 0) }}</td>
+                            <td>{{ $money($eventBilling['additional_post_amount'] ?? 0) }}</td>
+                            @for($eventCol = 0; $eventCol < 28; $eventCol++)<td></td>@endfor
+                            <td>{{ $money($eventBilling['before_fee'] ?? 0) }}</td>
+                            <td>{{ $money($eventBilling['agency_fee'] ?? 0) }}</td>
+                            <td>{{ $money(-1 * (float)($eventBilling['ewt'] ?? 0)) }}</td>
+                            <td></td><td>{{ $money($eventBilling['net_payable'] ?? 0) }}</td>
+                        </tr>
+                    @endforeach
+                @endforeach
+            @endif
             <tr class="area-total">
                 <td class="left">AREA {{ $area['area_name'] }} TOTAL — ALL BRANCHES</td><td></td><td>{{ number_format((float)$areaSum['guard_count'],0) }}</td><td>{{ $money($areaSum['half_month_rate']) }}</td><td></td><td></td>
                 <td></td><td>{{ $money($areaSum['regular_ot']) }}</td><td></td><td>{{ $money($areaSum['special_ot']) }}</td><td></td><td>{{ $money($areaSum['holiday_ot']) }}</td>

@@ -28,9 +28,12 @@ class BillingExcelPreviewService
             return $area;
         }, $data['areas']);
         foreach ($data['areas'] as &$area) {
-            $area['billing_totals'] = $this->zeroTotals();
+            $area['branches'] = array_values($area['branches'] ?? []);
+            $area['events'] = array_values($area['events'] ?? []);
+            $area['billing_totals'] = array_replace($this->zeroTotals(), $area['billing_totals'] ?? []);
             foreach ($area['branches'] as &$branch) {
-                $branch['billing_totals'] = $this->zeroTotals();
+                $branch['guards'] = array_values($branch['guards'] ?? []);
+                $branch['billing_totals'] = array_replace($this->zeroTotals(), $branch['billing_totals'] ?? []);
                 $branch['assigned_guard_count'] = max(1, (int) ($branch['assigned_guard_count'] ?? 1));
 
                 // Retirement eligibility is ranked once across the entire payroll period
@@ -152,7 +155,7 @@ class BillingExcelPreviewService
                     foreach ($guard['billing'] as $key => $value) {
                         if (!isset($area['billing_totals'][$key]) || !is_numeric($value)) continue;
                         $area['billing_totals'][$key] += $value;
-                        $branch['billing_totals'][$key] += $value;
+                        $branch['billing_totals'][$key] = (float) ($branch['billing_totals'][$key] ?? 0) + (float) $value;
                     }
                 }
                 foreach ($branch['billing_totals'] as $key => $value) {
@@ -161,6 +164,73 @@ class BillingExcelPreviewService
                     }
                 }
             }
+            // Company Events remain a separate billing category. Each guard is
+            // charged for every attended event date at the existing additional-post rate.
+            foreach (($area['events'] ?? []) as &$event) {
+                $event['guards'] = array_values($event['guards'] ?? []);
+                $event['billing_totals'] = array_replace($this->zeroTotals(), $event['billing_totals'] ?? []);
+                foreach ($event['guards'] as &$eventGuard) {
+                    $attendedRates = [];
+                    foreach ($eventGuard['days'] as $eventDay) {
+                        if (!empty($eventDay['attended'])) {
+                            $attendedRates[] = (float) $eventDay['daily_rate'];
+                        }
+                    }
+                    if (!$attendedRates || (int) ($eventGuard['attended_days'] ?? 0) < 1) {
+                        $eventGuard['billing'] = [
+                            'category' => 'company_event',
+                            'event_id' => $event['event_id'],
+                            'event_name' => $event['event_name'],
+                            'attended_days' => 0,
+                            'additional_post_daily_rate' => 0,
+                            'additional_post_amount' => 0,
+                            'before_fee' => 0,
+                            'agency_fee' => 0,
+                            'ewt' => 0,
+                            'retirement_half' => 0,
+                            'net_payable' => 0,
+                            'dtr_ids' => $eventGuard['dtr_ids'],
+                        ];
+                        continue;
+                    }
+
+                    $averageDailyRate = array_sum($attendedRates) / count($attendedRates);
+                    $monthlyContractCost = (new BillingContractCostCalculator())->calculate($averageDailyRate)['contract_cost_excluding_retirement'];
+                    $additionalPostDailyRate = $monthlyContractCost * 12 / 365;
+                    $attendedDays = (int) $eventGuard['attended_days'];
+                    $baseAmount = $attendedDays * $additionalPostDailyRate;
+                    $agencyFee = $baseAmount * .20;
+                    $ewt = $agencyFee * .02;
+                    $net = $baseAmount + $agencyFee - $ewt;
+
+                    $eventGuard['billing'] = [
+                        'category' => 'company_event',
+                        'event_id' => $event['event_id'],
+                        'event_name' => $event['event_name'],
+                        'payment_handling' => $event['payment_handling'],
+                        'attended_days' => $attendedDays,
+                        'additional_post_daily_rate' => round($additionalPostDailyRate, 2),
+                        'additional_post_amount' => round($baseAmount, 2),
+                        'before_fee' => round($baseAmount, 2),
+                        'agency_fee' => round($agencyFee, 2),
+                        'ewt' => round($ewt, 2),
+                        'retirement_half' => 0,
+                        'net_payable' => round($net, 2),
+                        'dtr_ids' => $eventGuard['dtr_ids'],
+                    ];
+
+                    foreach (['additional_post_amount', 'before_fee', 'agency_fee', 'ewt', 'net_payable'] as $key) {
+                        $event['billing_totals'][$key] += $eventGuard['billing'][$key];
+                        $area['billing_totals'][$key] += $eventGuard['billing'][$key];
+                    }
+                }
+                unset($eventGuard);
+                foreach ($event['billing_totals'] as $key => $value) {
+                    if ($key !== 'guard_count') $event['billing_totals'][$key] = round((float) $value, 2);
+                }
+            }
+            unset($event);
+
             foreach ($area['billing_totals'] as $key => $value) {
                 if ($key !== 'guard_count') {
                     $area['billing_totals'][$key] = round((float) $value, 2);
@@ -169,34 +239,44 @@ class BillingExcelPreviewService
         }
         unset($area, $branch, $guard);
 
-        // The worksheet header is company-specific. Split an area containing
-        // multiple companies into separate area/company sections so rows are
-        // never presented under the wrong company's invoice details.
+        // Split each area by company while keeping events in their own collection.
         $companyAreas = [];
         foreach ($data['areas'] as $area) {
-            $byCompany = [];
+            $companyBuckets = [];
             foreach ($area['branches'] as $branch) {
-                $companyKey = (string) ($branch['company_id'] ?? '');
-                $byCompany[$companyKey][] = $branch;
+                $key = (string) ($branch['company_id'] ?? '');
+                $companyBuckets[$key]['branches'][] = $branch;
+                $companyBuckets[$key]['company_name'] = $branch['company_name'] ?? null;
+            }
+            foreach (($area['events'] ?? []) as $event) {
+                $key = (string) ($event['company_id'] ?? '');
+                $companyBuckets[$key]['events'][] = $event;
+                $companyBuckets[$key]['company_name'] = $event['company_name'] ?? null;
             }
 
-            foreach ($byCompany as $companyId => $companyBranches) {
+            foreach ($companyBuckets as $companyId => $bucket) {
                 $companyArea = $area;
-                $companyArea['branches'] = array_values($companyBranches);
+                $companyArea['branches'] = array_values($bucket['branches'] ?? []);
+                $companyArea['events'] = array_values($bucket['events'] ?? []);
                 $companyArea['company_id'] = $companyId !== '' ? (int) $companyId : null;
-                $companyArea['company_name'] = $companyBranches[0]['company_name'] ?? null;
+                $companyArea['company_name'] = $bucket['company_name'] ?? null;
                 $companyArea['billing_totals'] = $this->zeroTotals();
-                foreach ($companyBranches as $companyBranch) {
-                    foreach ($companyBranch['billing_totals'] as $key => $value) {
+                foreach ($companyArea['branches'] as $companyBranch) {
+                    foreach (($companyBranch['billing_totals'] ?? $this->zeroTotals()) as $key => $value) {
+                        if (isset($companyArea['billing_totals'][$key]) && is_numeric($value)) {
+                            $companyArea['billing_totals'][$key] += $value;
+                        }
+                    }
+                }
+                foreach ($companyArea['events'] as $companyEvent) {
+                    foreach (($companyEvent['billing_totals'] ?? $this->zeroTotals()) as $key => $value) {
                         if (isset($companyArea['billing_totals'][$key]) && is_numeric($value)) {
                             $companyArea['billing_totals'][$key] += $value;
                         }
                     }
                 }
                 foreach ($companyArea['billing_totals'] as $key => $value) {
-                    if ($key !== 'guard_count') {
-                        $companyArea['billing_totals'][$key] = round((float) $value, 2);
-                    }
+                    if ($key !== 'guard_count') $companyArea['billing_totals'][$key] = round((float) $value, 2);
                 }
                 $companyAreas[] = $companyArea;
             }

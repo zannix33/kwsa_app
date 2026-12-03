@@ -118,6 +118,10 @@
                       <a class="nav-link" href="{{ route('reimbursements.index') }}">Reimbursements</a>
                   </li>
 
+                  <li class="nav-item {{ active_class(['event-billing*']) }}">
+                      <a class="nav-link" href="{{ route('event-billing.index') }}">Event Billing</a>
+                  </li>
+
               </ul>
           </div>
       </li>
@@ -300,6 +304,9 @@
                   </li>
                   <li class="nav-item {{ active_class(['basic-ui/dropdowns']) }}">
                       <a class="nav-link" href="{{ url('/payroll-rates') }}">Payroll Rates</a>
+                  </li>
+                  <li class="nav-item {{ active_class(['event-pay-rates']) }}">
+                      <a class="nav-link" href="{{ route('event-pay-rates.index') }}">Event Pay Rates</a>
                   </li>
               </ul>
           </div>

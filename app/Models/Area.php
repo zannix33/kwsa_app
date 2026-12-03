@@ -16,6 +16,7 @@ class Area extends Model
         'description',
         'rate',
         'region_id',
+        'region_type',
 
         // Billing contract rates (separate from payroll rates).
         'billing_half_month_rate_per_guard',

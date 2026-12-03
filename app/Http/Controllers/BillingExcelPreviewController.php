@@ -38,9 +38,15 @@ class BillingExcelPreviewController extends Controller
         $branchId = $request->query('branch_id');
 
         $areas = collect($data['areas'])->map(function ($area) use ($companyId, $branchId) {
+            $area['branches'] = array_values($area['branches'] ?? []);
+            $area['events'] = array_values($area['events'] ?? []);
+
             if ($companyId !== null) {
                 $area['branches'] = array_values(array_filter($area['branches'], function ($branch) use ($companyId) {
                     return (string) ($branch['company_id'] ?? '') === (string) $companyId;
+                }));
+                $area['events'] = array_values(array_filter($area['events'], function ($event) use ($companyId) {
+                    return (string) ($event['company_id'] ?? '') === (string) $companyId;
                 }));
             }
 
@@ -48,15 +54,16 @@ class BillingExcelPreviewController extends Controller
                 $area['branches'] = array_values(array_filter($area['branches'], function ($branch) use ($branchId) {
                     return (string) ($branch['branch_id'] ?? '') === (string) $branchId;
                 }));
+                $area['events'] = array_values(array_filter($area['events'], function ($event) use ($branchId) {
+                    return (string) ($event['branch_id'] ?? '') === (string) $branchId;
+                }));
             }
-
-            $area['totals']['guard_count'] = array_sum(array_map(function ($branch) {
-                return count($branch['guards']);
-            }, $area['branches']));
 
             return $area;
         })->filter(function ($area) {
-            return !empty($area['branches']);
+            // Event-only areas are billable too; do not discard them just because
+            // they have no ordinary branch rows.
+            return !empty($area['branches']) || !empty($area['events']);
         });
 
         if ($areaId !== null) {
@@ -68,11 +75,12 @@ class BillingExcelPreviewController extends Controller
         }
 
         $company = $companyId ? Company::findOrFail($companyId) : null;
-        $branchCompanyIds = collect($areas)->flatMap(function ($area) {
-            return collect($area['branches'])->pluck('company_id');
+        $companyIds = collect($areas)->flatMap(function ($area) {
+            return collect($area['branches'])->pluck('company_id')
+                ->merge(collect($area['events'])->pluck('company_id'));
         })->filter()->unique()->values();
 
-        $companies = Company::whereIn('id', $branchCompanyIds)->get()->keyBy('id');
+        $companies = Company::whereIn('id', $companyIds)->get()->keyBy('id');
 
         return compact('data', 'areas', 'period', 'company', 'companies');
     }

@@ -17,6 +17,7 @@ use App\Models\Loan;
 use App\Models\LoanPayment;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class PayrollGenerationService
 {
@@ -138,16 +139,6 @@ class PayrollGenerationService
                 ->lockForUpdate()
                 ->first();
 
-            if ($existingPayroll) {
-                // Safely fill in newly assigned extras on an already-generated
-                // payroll, but never change a payroll that has been marked Paid.
-                if ($existingPayroll->status !== 'Paid') {
-                    $this->addAllowancesAndReimbursements($user, $period, $existingPayroll);
-                    PayrollItemService::recalculate($existingPayroll);
-                }
-                return;
-            }
-
             /*
             |--------------------------------------------------------------------------
             | Fetch DTR
@@ -155,7 +146,10 @@ class PayrollGenerationService
             */
 
 
-            $dtrs = DailyTimeRecord::where('user_id', $user->id)
+            // Retrieve all unassigned DTRs in the period, including event DTRs,
+            // then exclude events marked Paid on day from payroll calculations.
+            $periodDtrs = DailyTimeRecord::with('companyEvent')
+                ->where('user_id', $user->id)
                 ->whereNull('payroll_id')
                 ->whereDate(
                     'work_date',
@@ -169,6 +163,24 @@ class PayrollGenerationService
                 )
                 ->orderBy('work_date')
                 ->get();
+
+            $paidOnDayEventDtrs = $periodDtrs->filter(function ($dtr) {
+                return $dtr->companyEvent
+                    && $dtr->companyEvent->payment_handling === 'paid_on_day';
+            });
+
+            $dtrs = $periodDtrs->reject(function ($dtr) {
+                return $dtr->companyEvent
+                    && $dtr->companyEvent->payment_handling === 'paid_on_day';
+            })->values();
+
+            Log::info('Payroll DTR classification', [
+                'user_id' => $user->id,
+                'period_id' => $period->id,
+                'payroll_eligible_dtr_count' => $dtrs->count(),
+                'paid_on_day_event_dtr_count' => $paidOnDayEventDtrs->count(),
+                'paid_on_day_event_dtr_ids' => $paidOnDayEventDtrs->pluck('id')->all(),
+            ]);
 
             \Illuminate\Support\Facades\Log::info('Payroll DTR lookup', [
                 'user_id' => $user->id,
@@ -198,6 +210,39 @@ class PayrollGenerationService
                 ->lockForUpdate()
                 ->get();
 
+            // A paid payroll is immutable. Do not attach additional DTRs to it.
+            if ($existingPayroll && $existingPayroll->status === 'Paid') {
+                Log::warning('Skipping DTR recalculation for paid payroll', [
+                    'user_id' => $user->id,
+                    'period_id' => $period->id,
+                    'payroll_id' => $existingPayroll->id,
+                ]);
+                return;
+            }
+
+            // An existing payroll with no new attendance only needs any newly
+            // eligible allowances/reimbursements added; do not recreate deductions.
+            if ($existingPayroll && $dtrs->isEmpty()) {
+                $this->addAllowancesAndReimbursements($user, $period, $existingPayroll);
+                PayrollItemService::recalculate($existingPayroll);
+                return;
+            }
+
+            // If an unpaid payroll already exists, rebuild its attendance-derived
+            // items from the currently unassigned DTRs. Keep allowances,
+            // reimbursements, and any previously recorded loan repayments.
+            if ($existingPayroll && $dtrs->isNotEmpty()) {
+                $attendanceItemCodes = [
+                    'BASIC', 'OT', 'SOT', 'ND', 'HOLIDAY', 'REGHOLIDAY',
+                    'SPHOLIDAY', 'REGHOLIDAYOT', 'LATE', 'UT', 'CB',
+                    'SSS', 'PHIC', 'PAGIBIG',
+                ];
+
+                $existingPayroll->items()
+                    ->whereIn('code', $attendanceItemCodes)
+                    ->delete();
+            }
+
             // Do not skip employees who have payroll earnings from allowances or
             // reimbursements even when they have no attendance records this period.
             if ($dtrs->isEmpty() && $allowances->isEmpty() && $reimbursements->isEmpty()) {
@@ -224,21 +269,14 @@ class PayrollGenerationService
             |--------------------------------------------------------------------------
             */
 
-            $payroll = Payroll::create([
-
+            $payroll = $existingPayroll ?: Payroll::create([
                 'payroll_period_id' => $period->id,
-
                 'user_id' => $user->id,
-
                 'gross_pay' => 0,
-
                 'total_earnings' => 0,
-
                 'total_deductions' => 0,
-
                 'net_pay' => 0,
-
-                'status' => 'Processed'
+                'status' => 'Processed',
             ]);
 
 
@@ -376,11 +414,19 @@ class PayrollGenerationService
 
             // Count distinct DTR dates only within this payroll period.
             // There is no carryover between the first and second payrolls.
+            // The 7-day contribution threshold counts payroll-eligible
+            // attendance only; paid-on-day event attendance is excluded.
             $daysWorkedInPeriod = DailyTimeRecord::where('user_id', $user->id)
                 ->whereBetween('work_date', [
                     $periodStart->toDateString(),
                     $periodEnd->toDateString(),
                 ])
+                ->where(function ($query) {
+                    $query->whereNull('company_event_id')
+                        ->orWhereHas('companyEvent', function ($eventQuery) {
+                            $eventQuery->where('payment_handling', '!=', 'paid_on_day');
+                        });
+                })
                 ->distinct()
                 ->count('work_date');
 

@@ -45,9 +45,24 @@ class BillingGenerationService
                         'company_id' => $branch['company_id'],
                         'company_name' => $branch['company_name'],
                         'branches' => [],
+                        'events' => [],
                     ];
                 }
                 $groups[$key]['branches'][] = $branch;
+            }
+            foreach (($area['events'] ?? []) as $event) {
+                if (empty($event['company_id']) || empty($event['guards'])) continue;
+                $key = $area['area_id'] . '|' . $event['company_id'];
+                if (!isset($groups[$key])) {
+                    $groups[$key] = [
+                        'area' => $area,
+                        'company_id' => $event['company_id'],
+                        'company_name' => $event['company_name'],
+                        'branches' => [],
+                        'events' => [],
+                    ];
+                }
+                $groups[$key]['events'][] = $event;
             }
         }
 
@@ -96,9 +111,20 @@ class BillingGenerationService
                     });
                 })->values();
 
-                $sum = fn ($key) => round($rows->sum(
-                    fn ($guard) => (float) ($guard['billing'][$key] ?? 0)
-                ), 2);
+                $eventRows = collect($group['events'] ?? [])->flatMap(function ($event) {
+                    return collect($event['guards'])->map(function ($guard) use ($event) {
+                        $guard['_event_id'] = $event['event_id'];
+                        $guard['_event_name'] = $event['event_name'];
+                        $guard['_event_branch_id'] = $event['branch_id'] ?? null;
+                        return $guard;
+                    });
+                })->values();
+
+                $sum = fn ($key) => round(
+                    $rows->sum(fn ($guard) => (float) ($guard['billing'][$key] ?? 0))
+                    + $eventRows->sum(fn ($guard) => (float) ($guard['billing'][$key] ?? 0)),
+                    2
+                );
 
                 $snapshot = [
                     'source' => 'excel_preview',
@@ -110,6 +136,13 @@ class BillingGenerationService
                     'branch_ids' => $branchIds->all(),
                     'branch_names' => collect($group['branches'])->pluck('branch_name')->values()->all(),
                     'guard_count' => $rows->count(),
+                    'company_events' => collect($group['events'] ?? [])->map(fn ($event) => [
+                        'event_id' => $event['event_id'],
+                        'event_name' => $event['event_name'],
+                        'branch_id' => $event['branch_id'] ?? null,
+                        'guard_count' => count($event['guards'] ?? []),
+                        'billing_totals' => $event['billing_totals'] ?? [],
+                    ])->values()->all(),
                     'unassigned_branches_excluded' => $unassigned,
                     'unassigned_personnel_excluded' => $unassignedPersonnel,
                     'area_personnel_count' => (int) collect($group['branches'])->filter(fn ($b) => !empty($b['is_area_personnel']))->sum(fn ($b) => count($b['guards'] ?? [])),
@@ -193,6 +226,83 @@ class BillingGenerationService
                             'rate' => $amount,
                             'amount' => round($amount, 2),
                             'calculation_details' => $v,
+                        ]);
+                    }
+                }
+
+                // Company Events are distinct billing items, but use the same
+                // Additional Post daily rate. No retirement or contracted-post
+                // charge is generated for event attendance.
+                foreach ($eventRows as $eventGuard) {
+                    // Preview normally supplies this calculation. Rebuild it defensively
+                    // if an event guard reaches generation without the derived billing array.
+                    $v = $eventGuard['billing'] ?? null;
+                    if (!is_array($v)) {
+                        $attendedRates = [];
+                        foreach (($eventGuard['days'] ?? []) as $eventDay) {
+                            if (!empty($eventDay['attended'])) {
+                                $attendedRates[] = (float) ($eventDay['daily_rate'] ?? 0);
+                            }
+                        }
+
+                        $attendedDays = (int) ($eventGuard['attended_days'] ?? count($attendedRates));
+                        $dailyRate = 0.0;
+                        $baseAmount = 0.0;
+                        $fee = 0.0;
+                        $ewt = 0.0;
+
+                        if ($attendedDays > 0 && $attendedRates) {
+                            $averageDailyRate = array_sum($attendedRates) / count($attendedRates);
+                            $contractCost = (new BillingContractCostCalculator())->calculate($averageDailyRate);
+                            $dailyRate = (float) $contractCost['contract_cost_excluding_retirement'] * 12 / 365;
+                            $baseAmount = $attendedDays * $dailyRate;
+                            $fee = $baseAmount * 0.20;
+                            $ewt = $fee * 0.02;
+                        }
+
+                        $v = [
+                            'category' => 'company_event',
+                            'event_id' => $eventGuard['_event_id'] ?? null,
+                            'event_name' => $eventGuard['_event_name'] ?? 'Company Event',
+                            'attended_days' => $attendedDays,
+                            'additional_post_daily_rate' => round($dailyRate, 2),
+                            'additional_post_amount' => round($baseAmount, 2),
+                            'before_fee' => round($baseAmount, 2),
+                            'agency_fee' => round($fee, 2),
+                            'ewt' => round($ewt, 2),
+                            'retirement_half' => 0,
+                            'net_payable' => round($baseAmount + $fee - $ewt, 2),
+                            'dtr_ids' => $eventGuard['dtr_ids'] ?? [],
+                        ];
+                    }
+                    $base = (float) ($v['additional_post_amount'] ?? 0);
+                    $fee = (float) ($v['agency_fee'] ?? 0);
+                    $ewt = (float) ($v['ewt'] ?? 0);
+                    $details = $v + [
+                        'event_id' => $eventGuard['_event_id'],
+                        'event_name' => $eventGuard['_event_name'],
+                        'category' => 'company_event',
+                        'dtr_ids' => $v['dtr_ids'] ?? [],
+                    ];
+                    $eventItems = [
+                        ['COMPANY_EVENT', 'Company Event: '.$eventGuard['_event_name'], 'days', (float) ($v['attended_days'] ?? 0), (float) ($v['additional_post_daily_rate'] ?? 0), $base],
+                        ['COMPANY_EVENT_AGENCY_FEE', 'Company Event agency fee (20%)', 'amount', 1, $fee, $fee],
+                        ['COMPANY_EVENT_EWT', 'Company Event EWT (2% of agency fee)', 'amount', 1, -$ewt, -$ewt],
+                    ];
+                    foreach ($eventItems as [$code, $description, $unit, $quantity, $rate, $amount]) {
+                        if (abs((float) $amount) < 0.005) continue;
+                        BillingItem::create([
+                            'billing_id' => $billing->id,
+                            'branch_id' => $eventGuard['_event_branch_id'],
+                            'user_id' => $eventGuard['user_id'],
+                            'code' => $code,
+                            'type' => $amount < 0 ? 'deduction' : 'charge',
+                            'description' => $description,
+                            'quantity' => $quantity,
+                            'unit' => $unit,
+                            'rate' => $rate,
+                            'amount' => round($amount, 2),
+                            'calculation_details' => $details,
                         ]);
                     }
                 }

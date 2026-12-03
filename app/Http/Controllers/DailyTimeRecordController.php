@@ -186,10 +186,12 @@ class DailyTimeRecordController extends Controller
                     ->where('payroll_id', $payroll->id)->orderBy('work_date')->get();
 
                 $result = $calculator->calculate($payroll->user, $dtrs);
+
                 $attendanceCodes = [
                     'BASIC','OT','SOT','REGHOLIDAYOT','ND','REGHOLIDAY',
                     'SPHOLIDAY','LATE','UT','CB'
                 ];
+
                 $payroll->items()->whereIn('code', $attendanceCodes)->delete();
 
                 foreach ($result['rate_breakdown'] as $b) {
@@ -202,10 +204,12 @@ class DailyTimeRecordController extends Controller
                     if ($b['holiday_pay'] > 0) PayrollItemService::earning($payroll,'REGHOLIDAY','Regular Holiday Pay ('.$label.')',$b['holiday_pay']);
                     if ($b['sp_holiday_pay'] > 0) PayrollItemService::earning($payroll,'SPHOLIDAY','Special Holiday Pay ('.$label.')',$b['sp_holiday_pay']);
                 }
+
                 PayrollItemService::deduction($payroll,'LATE','Late Deduction',$result['deductions']['late']);
                 PayrollItemService::deduction($payroll,'UT','Undertime Deduction',$result['deductions']['undertime']);
                 PayrollItemService::deduction($payroll,'CB','Cash Bond',$result['deductions']['CB']);
                 PayrollItemService::recalculate($payroll);
+
             });
         } catch (\Throwable $e) {
             return back()->with('error', 'Payroll reprocessing failed: '.$e->getMessage());
@@ -233,73 +237,69 @@ class DailyTimeRecordController extends Controller
         );
     }
 
+    /** Render the bulk-entry page after a redirect-back from saving. */
+    public function showBulkEntry(Request $request)
+    {
+        $userId = $request->old('user_id');
+        $records = $request->old('records', []);
+
+        if (!$userId) {
+            return redirect()->route('dtr.bulk.create');
+        }
+
+        $user = User::find($userId);
+        if (!$user) {
+            return redirect()->route('dtr.bulk.create');
+        }
+
+        $workDates = collect($records)->pluck('work_date')->filter()->unique()->sort()->values();
+        if ($workDates->isEmpty()) {
+            return redirect()->route('dtr.bulk.create');
+        }
+
+        $start = Carbon::parse($workDates->first());
+        $end = Carbon::parse($workDates->last());
+        $period = CarbonPeriod::create($start, $end);
+        $dates = [];
+        foreach ($period as $date) {
+            $dates[] = $date->copy();
+        }
+        $areas = $this->getAssignedAreasWithBranches($user);
+
+        return view('pages.dtr.bulk-entry', [
+            'user' => $user,
+            'areas' => $areas,
+            'dates' => $dates,
+            'period' => $period,
+        ]);
+    }
+
     public function generateBulk(Request $request)
     {
         $request->validate([
             'user_id' => 'required|exists:users,id',
-            'from_date'   => 'required|date',
-            'to_date'     => 'required|date|after_or_equal:from_date',
+            'from_date' => 'required|date',
+            'to_date' => 'required|date|after_or_equal:from_date',
         ]);
 
-        //$user = User::findOrFail(
-        //    $request->user_id
-        //);
-
-        //$user = User::with([
-        //    'areas.branches'
-        //])->findOrFail($request->user_id);
-
-        $period = CarbonPeriod::create(
-            $request->from_date,
-            $request->to_date
-        );
-
+        $period = CarbonPeriod::create($request->from_date, $request->to_date);
         $user = User::findOrFail($request->user_id);
-
-        // Only expose areas and branches explicitly assigned to this guard.
         $areas = $this->getAssignedAreasWithBranches($user);
 
-        //$payrollPeriod = PayrollPeriod::findOrFail(
-        //    $period->id
-        //);
-
         $dates = [];
-
-        $current = Carbon::parse(
-            $request->from_date,
-        );
-
-        $end = Carbon::parse(
-            $request->to_date
-        );
-
-        while($current->lte($end)){
+        $current = Carbon::parse($request->from_date);
+        $end = Carbon::parse($request->to_date);
+        while ($current->lte($end)) {
             $dates[] = $current->copy();
             $current->addDay();
         }
 
-        return view(
-            'pages.dtr.bulk-entry',
-            [
-
-                'user'=>$user,
-
-                'areas'=>$areas, //$user->areas,
-
-                'dates'=>$dates,
-
-                'period'=>$period
-
-            ]
-        );
-
-        //return view(
-        //    'pages.dtr.bulk-entry',
-        //    compact(
-        //        'user',
-        //        'period'
-        //    )
-        //);
+        return view('pages.dtr.bulk-entry', [
+            'user' => $user,
+            'areas' => $areas,
+            'dates' => $dates,
+            'period' => $period,
+        ]);
     }
 
     public function bulkStore(Request $request)
@@ -329,6 +329,7 @@ class DailyTimeRecordController extends Controller
             'records.*.area_id' => 'required|exists:areas,id',
             'records.*.branch_id' => 'nullable|exists:branches,id',
             'records.*.company_id' => 'nullable|exists:companies,id',
+            'records.*.company_event_id' => 'nullable|exists:company_events,id',
             'records.*.operation_start' => 'required|date_format:H:i',
             'records.*.operation_end' => 'required|date_format:H:i',
             'records.*.time_in' => 'required|date_format:H:i',
@@ -339,25 +340,51 @@ class DailyTimeRecordController extends Controller
         $employee = User::findOrFail($request->user_id);
         foreach ($records as $index => &$record) {
             $areaId = (int) $record['area_id'];
-            if (!$employee->areas()->where('areas.id', $areaId)->exists()) {
-                return back()->withInput()->withErrors(["records.{$index}.area_id" => 'The employee is not assigned to the selected area.']);
-            }
             $branchId = !empty($record['branch_id']) ? (int) $record['branch_id'] : null;
-            if ($branchId) {
-                $branch = Branch::whereKey($branchId)->where('area_id', $areaId)->first();
-                if (!$branch || !$employee->branches()->where('branches.id', $branchId)->exists()) {
-                    return back()->withInput()->withErrors(["records.{$index}.branch_id" => 'The selected branch is not assigned to this employee in the selected area.']);
+            $eventId = !empty($record['company_event_id']) ? (int) $record['company_event_id'] : null;
+            $selectedEvent = null;
+
+            // Event guards may come from any area/branch. Validate the event itself,
+            // not the guard's normal area or branch assignment.
+            if ($eventId) {
+                $selectedEvent = \App\Models\CompanyEvent::whereKey($eventId)
+                    ->where('active', 1)
+                    ->where('area_id', $areaId)
+                    ->whereDate('start_date', '<=', $record['work_date'])
+                    ->whereDate('end_date', '>=', $record['work_date'])
+                    ->first();
+
+                if (!$selectedEvent) {
+                    return back()->withInput()->withErrors(["records.{$index}.company_event_id" => 'The selected event is not available for this date and area.']);
                 }
-                $record['company_id'] = null; // Branch billing resolves the company through the branch.
+
+                // Use the event's branch when it is branch-specific. No guard assignment
+                // check is performed for event attendance.
+                if ($selectedEvent->branch_id) {
+                    $record['branch_id'] = (int) $selectedEvent->branch_id;
+                    $branchId = (int) $selectedEvent->branch_id;
+                }
+
+                $record['company_id'] = (int) $selectedEvent->company_id;
             } else {
+                // Normal DTR entries retain the employee's area/branch restrictions.
                 if (!$employee->areas()->where('areas.id', $areaId)->exists()) {
                     return back()->withInput()->withErrors(["records.{$index}.area_id" => 'The employee is not assigned to the selected area.']);
                 }
-                $companyId = !empty($record['company_id']) ? (int) $record['company_id'] : null;
-                if (!$companyId || !DB::table('area_user_company')->where('user_id', $employee->id)->where('area_id', $areaId)->where('company_id', $companyId)->exists()) {
-                    return back()->withInput()->withErrors(["records.{$index}.company_id" => 'Select a company assigned to this employee in the selected area.']);
+
+                if ($branchId) {
+                    $branch = Branch::whereKey($branchId)->where('area_id', $areaId)->first();
+                    if (!$branch || !$employee->branches()->where('branches.id', $branchId)->exists()) {
+                        return back()->withInput()->withErrors(["records.{$index}.branch_id" => 'The selected branch is not assigned to this employee in the selected area.']);
+                    }
+                    $record['company_id'] = null; // Branch billing resolves company through branch.
+                } else {
+                    $companyId = !empty($record['company_id']) ? (int) $record['company_id'] : null;
+                    if (!$companyId || !DB::table('area_user_company')->where('user_id', $employee->id)->where('area_id', $areaId)->where('company_id', $companyId)->exists()) {
+                        return back()->withInput()->withErrors(["records.{$index}.company_id" => 'Select a company assigned to this employee in the selected area.']);
+                    }
+                    $record['company_id'] = $companyId;
                 }
-                $record['company_id'] = $companyId;
             }
         }
         unset($record);
@@ -376,6 +403,7 @@ class DailyTimeRecordController extends Controller
                         'area_id'=>$record['area_id'],
                         'branch_id' => $record['branch_id'] ?? null,
                         'company_id' => $record['company_id'] ?? null,
+                        'company_event_id' => $record['company_event_id'] ?? null,
                     ],
                     [
                         'operation_start' =>
@@ -761,7 +789,7 @@ class DailyTimeRecordController extends Controller
                     ->where('companies.active', 1)
                     ->orderBy('companies.name')
                     ->get(['companies.id', 'companies.name']);
-
+                $area->company_events = \App\Models\CompanyEvent::where('area_id', $area->id)->where('active', 1)->get(['id','company_id','branch_id','name','start_date','end_date','payment_handling']);
                 return $area;
             })->values();
     }

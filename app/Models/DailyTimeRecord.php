@@ -18,6 +18,7 @@ class DailyTimeRecord extends Model
         'branch_id',
         'area_id',
         'company_id',
+        'company_event_id',
 
         'operation_start',
         'operation_end',
@@ -89,6 +90,11 @@ class DailyTimeRecord extends Model
     public function area(): BelongsTo
     {
         return $this->belongsTo(Area::class);
+    }
+
+    public function companyEvent(): BelongsTo
+    {
+        return $this->belongsTo(CompanyEvent::class, 'company_event_id');
     }
 
     public function company(): BelongsTo

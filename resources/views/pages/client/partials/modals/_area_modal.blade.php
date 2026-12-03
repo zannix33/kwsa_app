@@ -55,6 +55,15 @@
                     </div>
 
                     <div class="form-group">
+                        <label for="areaRegionType">Region Type <span class="text-danger">*</span></label>
+                        <select name="region_type" id="areaRegionType" class="form-control" required>
+                            <option value="NCR" selected>NCR</option>
+                            <option value="Provincial">Provincial</option>
+                        </select>
+                        <small class="form-text text-muted">Client-defined classification for event pay rates. This is independent of the geographical region selected below.</small>
+                    </div>
+
+                    <div class="form-group">
                         <label for="areaRegion">
                             Region
                         </label>

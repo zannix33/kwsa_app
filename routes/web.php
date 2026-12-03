@@ -58,6 +58,12 @@ Route::group(['middleware' => ['auth']], function () {
         Route::delete('/closures/{closure}', [\App\Http\Controllers\ClientBranchCalendarController::class, 'destroyClosure'])->whereNumber('closure')->name('closures.destroy');
     });
 
+    Route::prefix('clients/{client}/companies/{company}/events')->name('clients.company-events.')->group(function () {
+        Route::post('/', [\App\Http\Controllers\CompanyEventController::class, 'store'])->name('store');
+        Route::put('/{event}', [\App\Http\Controllers\CompanyEventController::class, 'update'])->name('update');
+        Route::delete('/{event}', [\App\Http\Controllers\CompanyEventController::class, 'destroy'])->name('destroy');
+    });
+
     Route::prefix('clients/{client}/companies')->name('clients.companies.')->group(function () {
         Route::get('/', [\App\Http\Controllers\CompanyController::class, 'index'])->name('index');
         Route::get('/create', [\App\Http\Controllers\CompanyController::class, 'create'])->name('create');
@@ -142,6 +148,12 @@ Route::group(['middleware' => ['auth']], function () {
             '/bulk/create',
             [\App\Http\Controllers\DailyTimeRecordController::class,'createBulk']
         )->name('dtr.bulk.create');
+
+        // GET page used by redirect-back after bulk DTR validation errors.
+        Route::get(
+            '/bulk/generate',
+            [\App\Http\Controllers\DailyTimeRecordController::class, 'showBulkEntry']
+        );
 
         Route::post(
             '/bulk/generate',
@@ -525,6 +537,16 @@ Route::group(['middleware' => ['auth']], function () {
     Route::post('/pay-rates', [\App\Http\Controllers\PayRateController::class, 'store'])
         ->name('pay-rates.store');
 
+    Route::get('/event-pay-rates', [\App\Http\Controllers\EventPayRateController::class, 'index'])
+        ->name('event-pay-rates.index');
+    Route::put('/event-pay-rates/{eventPayRate}', [\App\Http\Controllers\EventPayRateController::class, 'update'])
+        ->name('event-pay-rates.update');
+
+    // Separate paid-on-day Company Event billing.
+    Route::get('/event-billing', [\App\Http\Controllers\EventBillingController::class, 'index'])->name('event-billing.index');
+    Route::get('/event-billing/periods/{period}/preview', [\App\Http\Controllers\EventBillingController::class, 'preview'])->name('event-billing.preview');
+    Route::get('/event-billing/periods/{period}/export', [\App\Http\Controllers\EventBillingController::class, 'export'])->name('event-billing.export');
+
     // Billing Routes
 
     Route::get('/billing', [\App\Http\Controllers\BillingController::class, 'index'])
@@ -672,10 +694,9 @@ Route::group(['middleware' => ['auth']], function () {
     });
 
 // 404 for undefined routes
-    Route::any('/{page?}',function(){
-        return View::make('pages.error-pages.error-404');
-
-    })->where('page','.*');
+    Route::any('/{page?}', function () {
+        abort(404);
+    })->where('page', '.*');
 
 
 

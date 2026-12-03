@@ -29,13 +29,8 @@ class BillingGuardDetailService
 
         $payrollIds = $period->payrolls()->pluck('id');
 
-        if ($payrollIds->isEmpty()) {
-            throw ValidationException::withMessages([
-                'payroll_period_id' => 'No payroll records were found for this period.',
-            ]);
-        }
-
         $dtrs = DailyTimeRecord::query()
+            ->whereNull('company_event_id')
             ->whereIn('payroll_id', $payrollIds)
             ->whereBetween('work_date', [$period->date_from, $period->date_to])
             ->with(['user.position', 'area.region', 'branch.area.region', 'branch.company', 'company'])
@@ -44,12 +39,6 @@ class BillingGuardDetailService
             ->orderBy('user_id')
             ->orderBy('work_date')
             ->get();
-
-        if ($dtrs->isEmpty()) {
-            throw ValidationException::withMessages([
-                'payroll_period_id' => 'No payroll-linked daily time records were found for this period.',
-            ]);
-        }
 
         $areas = [];
         $unassignedBranches = [];
@@ -219,9 +208,120 @@ class BillingGuardDetailService
             unset($guard);
         }
 
+
+        // Company Event DTRs are a separate billing category. They may or may not
+        // have payroll_id depending on the event payment handling, so do not
+        // constrain this query to payroll-linked records.
+        $eventDtrs = DailyTimeRecord::query()
+            ->whereNotNull('company_event_id')
+            ->whereBetween('work_date', [$period->date_from, $period->date_to])
+            ->with(['user.position', 'companyEvent.company', 'companyEvent.area.region', 'companyEvent.branch'])
+            ->orderBy('company_event_id')
+            ->orderBy('user_id')
+            ->orderBy('work_date')
+            ->get();
+
+        if ($dtrs->isEmpty() && $eventDtrs->isEmpty()) {
+            throw ValidationException::withMessages([
+                'payroll_period_id' => 'No billable daily time records were found for this period.',
+            ]);
+        }
+
+        foreach ($eventDtrs as $dtr) {
+            $event = $dtr->companyEvent;
+            if (!$event || !$event->company || !$event->area || !$event->area->region_id) {
+                throw ValidationException::withMessages([
+                    'billing' => "Event DTR #{$dtr->id} is missing its event, company, area, or regional assignment.",
+                ]);
+            }
+            if (!$dtr->user) {
+                throw ValidationException::withMessages([
+                    'billing' => "Event DTR #{$dtr->id} has no assigned guard/user.",
+                ]);
+            }
+
+            $area = $event->area;
+            $branch = $event->branch;
+            $company = $event->company;
+            $workDate = Carbon::parse($dtr->work_date)->toDateString();
+            $rate = $this->regionalRateForDate((int) $area->region_id, $workDate);
+            $eventKey = (string) $event->id;
+            $guardKey = (string) $dtr->user_id;
+            $areaKey = (string) $area->id;
+
+            if (!isset($areas[$areaKey])) {
+                $areas[$areaKey] = [
+                    'area_id' => $area->id,
+                    'area_name' => $area->name,
+                    'client_id' => $area->client_id,
+                    'client_name' => optional($area->client)->name,
+                    'apply_overtime_rate' => $area->client ? (bool) $area->client->apply_overtime_rate : true,
+                    'apply_night_diff_rate' => $area->client ? (bool) $area->client->apply_night_diff_rate : true,
+                    'premium_combination_method' => $area->client->premium_combination_method ?? 'billing_formula',
+                    'region_id' => $area->region_id,
+                    'branches' => [],
+                    'events' => [],
+                ];
+            }
+            if (!isset($areas[$areaKey]['events'])) {
+                $areas[$areaKey]['events'] = [];
+            }
+            if (!isset($areas[$areaKey]['events'][$eventKey])) {
+                $areas[$areaKey]['events'][$eventKey] = [
+                    'event_id' => $event->id,
+                    'event_name' => $event->name,
+                    'company_id' => $company->id,
+                    'company_name' => $company->name,
+                    'area_id' => $area->id,
+                    'area_name' => $area->name,
+                    'branch_id' => $branch?->id,
+                    'branch_name' => $branch?->name,
+                    'payment_handling' => $event->payment_handling,
+                    'guards' => [],
+                ];
+            }
+            if (!isset($areas[$areaKey]['events'][$eventKey]['guards'][$guardKey])) {
+                $areas[$areaKey]['events'][$eventKey]['guards'][$guardKey] = [
+                    'user_id' => $dtr->user_id,
+                    'guard_name' => $dtr->user->name,
+                    'position_name' => optional($dtr->user->position)->name,
+                    'days' => [],
+                    'dtr_ids' => [],
+                ];
+            }
+            $guard =& $areas[$areaKey]['events'][$eventKey]['guards'][$guardKey];
+            $dayKey = $workDate;
+            $attended = (bool) ($dtr->time_in && $dtr->time_out);
+            if (!isset($guard['days'][$dayKey])) {
+                $guard['days'][$dayKey] = [
+                    'work_date' => $workDate,
+                    'attended' => $attended,
+                    'daily_rate' => (float) $rate->daily_rate,
+                    'pay_rate_id' => $rate->id,
+                ];
+            } else {
+                $guard['days'][$dayKey]['attended'] =
+                    $guard['days'][$dayKey]['attended'] || $attended;
+            }
+            $guard['dtr_ids'][] = $dtr->id;
+            unset($guard);
+        }
+
         // Convert keyed structures to arrays and compute rate-based amounts.
         foreach ($areas as &$areaData) {
             $areaData['branches'] = array_values($areaData['branches']);
+            $areaData['events'] = array_values($areaData['events'] ?? []);
+            foreach ($areaData['events'] as &$eventData) {
+                $eventData['guards'] = array_values($eventData['guards']);
+                foreach ($eventData['guards'] as &$eventGuard) {
+                    $eventDays = array_values($eventGuard['days']);
+                    $eventGuard['attended_days'] = count(array_filter($eventDays, fn ($day) => $day['attended']));
+                    $eventGuard['days'] = $eventDays;
+                    $eventGuard['dtr_ids'] = array_values(array_unique($eventGuard['dtr_ids']));
+                }
+                unset($eventGuard);
+            }
+            unset($eventData);
             foreach ($areaData['branches'] as &$branchData) {
                 $branchData['guards'] = array_values($branchData['guards']);
                 if (!empty($branchData['is_individual_posts'])) {

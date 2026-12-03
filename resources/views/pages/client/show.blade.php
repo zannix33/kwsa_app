@@ -132,7 +132,7 @@
                             View by Area
                         </button>
                     </td>
-                    <td><a class="btn btn-sm btn-warning" href="{{ route('clients.companies.edit', [$client,$listedCompany]) }}">Edit</a><form class="d-inline" method="POST" action="{{ route('clients.companies.destroy', [$client,$listedCompany]) }}" onsubmit="return confirm('Delete this Company?')">@csrf @method('DELETE')<button class="btn btn-sm btn-danger">Delete</button></form></td>
+                    <td><button type="button" class="btn btn-sm btn-info" data-toggle="modal" data-target="#companyEvents{{ $listedCompany->id }}"><i class="fa fa-calendar"></i> Events</button> <a class="btn btn-sm btn-warning" href="{{ route('clients.companies.edit', [$client,$listedCompany]) }}">Edit</a><form class="d-inline" method="POST" action="{{ route('clients.companies.destroy', [$client,$listedCompany]) }}" onsubmit="return confirm('Delete this Company?')">@csrf @method('DELETE')<button class="btn btn-sm btn-danger">Delete</button></form></td>
                 </tr>
             @empty<tr><td colspan="4" class="text-center text-muted">No companies have been added to this Client.</td></tr>@endforelse
             </tbody></table></div>
@@ -185,6 +185,8 @@
         </div>
 
     </div>
+
+    @include('pages.client.partials.modals._company_events_modal')
 
     @include('pages.client.partials.modals._guards_modal')
 

@@ -112,7 +112,8 @@
                 data-id="${area.id}"
                 data-name="${escapeHtml(area.name ?? '')}"
                 data-description="${escapeHtml(area.description ?? '')}"
-                data-region-id="${area.region_id ?? ''}">
+                data-region-id="${area.region_id ?? ''}"
+                data-region-type="${area.region_type ?? 'NCR'}">
                 <i class="fa fa-edit"></i> Edit
             </button>
         </td>

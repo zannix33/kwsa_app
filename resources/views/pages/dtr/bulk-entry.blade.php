@@ -16,6 +16,30 @@
 
     <div class="container-fluid">
 
+        {{-- Display validation and save errors after redirect --}}
+        @if ($errors->any())
+            <div class="alert alert-danger mb-3" role="alert">
+                <strong>Please correct the following:</strong>
+                <ul class="mb-0 mt-2">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        @if (session('error'))
+            <div class="alert alert-danger mb-3" role="alert">
+                {{ session('error') }}
+            </div>
+        @endif
+
+        @if (session('success'))
+            <div class="alert alert-success mb-3" role="alert">
+                {{ session('success') }}
+            </div>
+        @endif
+
         <form method="POST"
               action="{{ route('dtr.bulk.store') }}">
 
