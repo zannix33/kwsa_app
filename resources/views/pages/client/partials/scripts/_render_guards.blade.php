@@ -30,14 +30,17 @@
 
             if (mode === 'area') {
 
+                const guardData = escapeHtml(JSON.stringify(guard));
                 removeButton = `
+                <button type="button" class="btn btn-sm btn-outline-primary btn-edit-area-guard mr-1"
+                        data-guard='${guardData}' title="Edit company assignments">
+                    <i class="fa fa-edit"></i>
+                </button>
                 <button type="button"
                         class="btn btn-sm btn-danger btn-remove-area-guard"
                         data-user="${guard.id}"
-                        title="Remove Guard">
-
+                        title="Remove from Area">
                     <i class="fa fa-trash"></i>
-
                 </button>
             `;
 

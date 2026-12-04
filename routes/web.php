@@ -99,6 +99,9 @@ Route::group(['middleware' => ['auth']], function () {
     Route::post('/areas/assign-guard', [\App\Http\Controllers\AreaController::class, 'assignGuard'])
         ->name('areas.assign.guard');
 
+    Route::post('/areas/update-guard-companies', [\App\Http\Controllers\AreaController::class, 'updateGuardCompanies'])
+        ->name('areas.update.guard.companies');
+
     Route::post('/areas/remove-guard', [\App\Http\Controllers\AreaController::class, 'removeGuard'])
         ->name('areas.remove.guard');
 
@@ -543,9 +546,25 @@ Route::group(['middleware' => ['auth']], function () {
         ->name('event-pay-rates.update');
 
     // Separate paid-on-day Company Event billing.
-    Route::get('/event-billing', [\App\Http\Controllers\EventBillingController::class, 'index'])->name('event-billing.index');
-    Route::get('/event-billing/periods/{period}/preview', [\App\Http\Controllers\EventBillingController::class, 'preview'])->name('event-billing.preview');
-    Route::get('/event-billing/periods/{period}/export', [\App\Http\Controllers\EventBillingController::class, 'export'])->name('event-billing.export');
+    //Route::get('/event-billing', [\App\Http\Controllers\EventBillingController::class, 'index'])->name('event-billing.index');
+    //Route::get('/event-billing/periods/{period}/preview', [\App\Http\Controllers\EventBillingController::class, 'preview'])->name('event-billing.preview');
+    //Route::get('/event-billing/periods/{period}/export', [\App\Http\Controllers\EventBillingController::class, 'export'])->name('event-billing.export');
+
+    // Separate Paid-on-Day Company Event Billing
+    Route::get('/event-billing', [
+        \App\Http\Controllers\EventBillingController::class,
+        'index'
+    ])->name('event-billing.index');
+
+    Route::get('/event-billing/periods/{period}/preview', [
+        \App\Http\Controllers\EventBillingController::class,
+        'preview'
+    ])->name('event-billing.preview');
+
+    Route::get('/event-billing/periods/{period}/export', [
+        \App\Http\Controllers\EventBillingController::class,
+        'export'
+    ])->name('event-billing.export');
 
     // Billing Routes
 

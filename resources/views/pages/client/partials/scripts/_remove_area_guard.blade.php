@@ -57,9 +57,9 @@
 
             },
 
-            error:function(){
+            error:function(xhr){
 
-                alert('Unable to remove guard.');
+                alert(xhr.responseJSON?.message || 'Unable to remove employee from the Area.');
 
                 loadAreaGuards(selectedAreaId);
 

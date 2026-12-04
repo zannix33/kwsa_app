@@ -20,9 +20,7 @@ class EventBillingExport
         $sheet->mergeCells('A1:D1');
         $sheet->setCellValue('A1', 'KINGWIZARD SECURITY AGENCY');
         $sheet->mergeCells('A2:D2');
-        $sheet->setCellValue('A2', '2nd Flr. Cebuana Bldg. Metropolitan Ave. cor. Don Chino Roces, Makati City');
-        $sheet->mergeCells('A3:D3');
-        $sheet->setCellValue('A3', 'STATEMENT OF SECURITY SERVICES');
+        $sheet->setCellValue('A2', 'STATEMENT OF SECURITY SERVICES');
         $period = $this->data['period'];
         $sheet->setCellValue('A5', 'Period covered:');
         $sheet->setCellValue('B5', date('F d', strtotime($period->date_from)) . ' - ' . date('d, Y', strtotime($period->date_to)));
@@ -50,9 +48,9 @@ class EventBillingExport
             $sheet->getStyle("A{$totalRow}:D{$totalRow}")->getFont()->setBold(true);
             $sheet->getStyle("A{$headerRow}:D" . ($row - 3))->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
         }
-        $sheet->getStyle('A1:D3')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle('A1:D2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $sheet->getStyle('A1:D1')->getFont()->setBold(true)->setSize(14);
-        $sheet->getStyle('A3:D3')->getFont()->setBold(true);
+        $sheet->getStyle('A2:D2')->getFont()->setBold(true);
         $sheet->getStyle('C:C')->getNumberFormat()->setFormatCode('₱#,##0.00');
         $sheet->getStyle('D:D')->getNumberFormat()->setFormatCode('₱#,##0.00');
         foreach (['A'=>18,'B'=>32,'C'=>22,'D'=>22] as $col=>$width) $sheet->getColumnDimension($col)->setWidth($width);

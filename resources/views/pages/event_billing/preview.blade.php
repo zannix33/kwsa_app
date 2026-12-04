@@ -3,7 +3,7 @@
 <div class="content-wrapper">
   <div class="page-header d-flex justify-content-between align-items-center"><h3 class="page-title">Event Billing Preview</h3><div><a href="{{ route('event-billing.index') }}" class="btn btn-light">Back</a> <a href="{{ route('event-billing.export', $period) }}" class="btn btn-success">Export Excel</a></div></div>
   <div class="card"><div class="card-body">
-    <div class="text-center mb-1"><h4 class="font-weight-bold mb-0">KINGWIZARD SECURITY AGENCY</h4><div>2nd Flr. Cebuana Bldg. Metropolitan Ave. cor. Don Chino Roces, Makati City</div><h5 class="font-weight-bold mt-2">STATEMENT OF SECURITY SERVICES</h5></div>
+    <div class="text-center mb-1"><h4 class="font-weight-bold mb-0">KINGWIZARD SECURITY AGENCY</h4><h5 class="font-weight-bold mt-2">STATEMENT OF SECURITY SERVICES</h5></div>
     <p><strong>Period covered:</strong> {{ $period_covered ?: 'No event dates' }}</p>
     @foreach($events as $event)
       <div class="mt-4 mb-2">

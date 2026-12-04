@@ -197,9 +197,9 @@ class BranchController extends Controller
         ]);
 
         $guard = User::with('position')->findOrFail($validated['user_id']);
-        if (!$guard->position || !in_array($guard->position->name, ['Security Guard', 'Security Officer', 'Roving Guard'], true)) {
+        if (!$guard->position || !in_array($guard->position->name, ['Security Guard', 'Security Officer', 'Roving Guard', 'Area Supervisor'], true)) {
             return response()->json([
-                'message' => 'Only Security Guard, Security Officer, and Roving Guard employees can be assigned.',
+                'message' => 'Only Security Guard, Security Officer, Roving Guard, and Area Supervisor employees can be assigned.',
                 'errors' => ['user_id' => ['Select an employee with an eligible security position.']],
             ], 422);
         }
@@ -231,14 +231,6 @@ class BranchController extends Controller
             'user_id' => 'required|exists:users,id',
         ]);
 
-        $guard = User::with('position')->findOrFail($validated['user_id']);
-        if (!$guard->position || !in_array($guard->position->name, ['Security Guard', 'Security Officer', 'Roving Guard'], true)) {
-            return response()->json([
-                'message' => 'Only Security Guard, Security Officer, and Roving Guard employees can be assigned.',
-                'errors' => ['user_id' => ['Select an employee with an eligible security position.']],
-            ], 422);
-        }
-
         $branch = Branch::findOrFail($validated['branch_id']);
 
         $branch->users()->detach($validated['user_id']);
@@ -264,7 +256,7 @@ class BranchController extends Controller
             User::with('position')
                 ->whereNotIn('id', $assigned)
                 ->whereHas('position', function ($query) {
-                    $query->whereIn('name', ['Security Guard', 'Security Officer', 'Roving Guard']);
+                    $query->whereIn('name', ['Security Guard', 'Security Officer', 'Roving Guard', 'Area Supervisor']);
                 })
                 ->orderBy('name')
                 ->get([

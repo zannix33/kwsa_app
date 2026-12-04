@@ -96,4 +96,37 @@
 
     });
 
+
+
+    // Open editor for an employee already assigned to the selected Area.
+    $(document).on('click', '.btn-edit-area-guard', function () {
+        const guard = $(this).data('guard');
+        if (!selectedAreaId || !guard) return;
+        clearErrors('#edit-area-guard-errors');
+        $('#edit_area_guard_area_id').val(selectedAreaId);
+        $('#edit_area_guard_user_id').val(guard.id);
+        $('#edit_area_guard_employee_name').text((guard.employee_no ? guard.employee_no + ' - ' : '') + (guard.name || ''));
+        $('#edit_area_guard_company_ids').val((guard.assigned_company_ids || []).map(String));
+        $('#editAreaGuardCompaniesModal').modal('show');
+    });
+
+    $('#editAreaGuardCompaniesForm').submit(function (e) {
+        e.preventDefault();
+        clearErrors('#edit-area-guard-errors');
+        const form = $(this);
+        $.ajax({
+            url: "{{ route('areas.update.guard.companies') }}",
+            type: 'POST',
+            data: form.serialize(),
+            success: function () {
+                $('#editAreaGuardCompaniesModal').modal('hide');
+                loadAreaGuards(selectedAreaId);
+            },
+            error: function (xhr) {
+                if (xhr.status === 422) showErrors('#edit-area-guard-errors', xhr.responseJSON.errors || {});
+                else alert('Unable to update the area personnel assignment.');
+            }
+        });
+    });
+
 </script>

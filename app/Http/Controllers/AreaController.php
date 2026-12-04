@@ -128,11 +128,13 @@ class AreaController extends Controller
         $companyAssignments = \Illuminate\Support\Facades\DB::table('area_user_company')
             ->join('companies', 'companies.id', '=', 'area_user_company.company_id')
             ->where('area_user_company.area_id', $area->id)
-            ->select('area_user_company.user_id', 'companies.name')
+            ->select('area_user_company.user_id', 'companies.id', 'companies.name')
             ->orderBy('companies.name')->get()->groupBy('user_id');
 
         return response()->json($guards->map(function ($guard) use ($companyAssignments) {
-            $guard->assigned_companies = ($companyAssignments->get($guard->id) ?? collect())->pluck('name')->values();
+            $rows = $companyAssignments->get($guard->id) ?? collect();
+            $guard->assigned_companies = $rows->pluck('name')->values();
+            $guard->assigned_company_ids = $rows->pluck('id')->map(fn ($id) => (int) $id)->values();
             return $guard;
         }));
     }
@@ -188,6 +190,51 @@ class AreaController extends Controller
     }
 
     /**
+     * Update the company assignments for an employee already assigned to an area.
+     * An empty company_ids array intentionally means the employee remains area-assigned
+     * but is not currently allocated to a company.
+     */
+    public function updateGuardCompanies(Request $request)
+    {
+        $validated = $request->validate([
+            'area_id' => 'required|exists:areas,id',
+            'user_id' => 'required|exists:users,id',
+            'company_ids' => 'nullable|array',
+            'company_ids.*' => 'required|integer|distinct|exists:companies,id',
+        ]);
+
+        $area = Area::findOrFail($validated['area_id']);
+        $userId = (int) $validated['user_id'];
+        abort_unless($area->users()->where('users.id', $userId)->exists(), 404);
+
+        $companyIds = collect($validated['company_ids'] ?? [])->map(fn ($id) => (int) $id)->unique()->values();
+        $validCompanyIds = \App\Models\Company::where('client_id', $area->client_id)
+            ->where('active', 1)->whereIn('id', $companyIds)->pluck('id')->map(fn ($id) => (int) $id);
+
+        if ($validCompanyIds->count() !== $companyIds->count()) {
+            return response()->json([
+                'message' => 'One or more selected companies do not belong to this client.',
+                'errors' => ['company_ids' => ['Select active companies belonging to this client.']],
+            ], 422);
+        }
+
+        \Illuminate\Support\Facades\DB::table('area_user_company')
+            ->where('area_id', $area->id)->where('user_id', $userId)->delete();
+
+        foreach ($validCompanyIds as $companyId) {
+            \Illuminate\Support\Facades\DB::table('area_user_company')->insert([
+                'area_id' => $area->id,
+                'user_id' => $userId,
+                'company_id' => $companyId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Company assignments updated.']);
+    }
+
+    /**
      * Remove Guard from Area.
      */
     public function removeGuard(Request $request)
@@ -197,17 +244,15 @@ class AreaController extends Controller
             'user_id' => 'required|exists:users,id',
         ]);
 
-        $guard = \App\Models\User::with('position')->findOrFail($validated['user_id']);
-        if (!$this->isEligibleAreaEmployee($guard)) {
-            return response()->json([
-                'message' => 'Only Security Guard, Security Officer, and Roving Guard employees can be assigned.',
-                'errors' => ['user_id' => ['Select an employee with an eligible security position.']],
-            ], 422);
-        }
-
         $area = Area::findOrFail($validated['area_id']);
 
+        // Removal must remain possible even if the employee's position has changed
+        // since the original area assignment. Clean both relationship tables.
         $area->users()->detach($validated['user_id']);
+        \Illuminate\Support\Facades\DB::table('area_user_company')
+            ->where('area_id', $area->id)
+            ->where('user_id', $validated['user_id'])
+            ->delete();
 
         return response()->json([
 
