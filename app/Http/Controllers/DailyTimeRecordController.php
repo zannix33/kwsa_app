@@ -69,6 +69,7 @@ class DailyTimeRecordController extends Controller
             'area_id' => 'required|exists:areas,id',
             'branch_id' => 'nullable|exists:branches,id',
             'company_id' => 'nullable|exists:companies,id',
+            'company_event_id' => 'nullable|exists:company_events,id',
             'operation_start' => 'required|date_format:H:i',
             'operation_end' => 'required|date_format:H:i',
             'time_in' => 'required|date_format:H:i',
@@ -80,22 +81,49 @@ class DailyTimeRecordController extends Controller
 
         $employee = $dtr->user;
         $areaId = (int) $request->area_id;
-        if (!$employee->areas()->where('areas.id', $areaId)->exists()) {
-            return back()->withInput()->withErrors(['area_id' => 'The employee is not assigned to the selected area.']);
-        }
         $branchId = $request->filled('branch_id') ? (int) $request->branch_id : null;
+        // Preserve the linked event when editing an existing event DTR. The edit
+        // form does not need a separate company assignment for event attendance.
+        $eventId = $request->filled('company_event_id')
+            ? (int) $request->company_event_id
+            : ($dtr->company_event_id ? (int) $dtr->company_event_id : null);
         $companyId = $request->filled('company_id') ? (int) $request->company_id : null;
-        if ($branchId) {
-            $branch = Branch::whereKey($branchId)->where('area_id', $areaId)->first();
-            if (!$branch || !$employee->branches()->where('branches.id', $branchId)->exists()) {
-                return back()->withInput()->withErrors(['branch_id' => 'The selected branch is not assigned to this employee in the selected area.']);
+
+        if ($eventId) {
+            $selectedEvent = \App\Models\CompanyEvent::whereKey($eventId)
+                ->where('active', 1)
+                ->where('area_id', $areaId)
+                ->whereDate('start_date', '<=', $request->work_date)
+                ->whereDate('end_date', '>=', $request->work_date)
+                ->first();
+            if (!$selectedEvent) {
+                return back()->withInput()->withErrors(['company_event_id' => 'The selected event is not available for this date and area.']);
             }
-            $companyId = null; // Branch billing continues to resolve its company through the branch.
-        } elseif (!$companyId || !DB::table('area_user_company')->where('user_id', $employee->id)->where('area_id', $areaId)->where('company_id', $companyId)->exists()) {
-            return back()->withInput()->withErrors(['company_id' => 'Select a company assigned to this employee in the selected area.']);
+            if ($selectedEvent->branch_id) {
+                $branchId = (int) $selectedEvent->branch_id;
+            }
+            // Event company is authoritative; employee area/company assignments
+            // must not prevent a relief employee from working this event.
+            $companyId = (int) $selectedEvent->company_id;
+        } elseif ($branchId) {
+            // A selected branch makes this a branch DTR. It may belong to a
+            // different company/area from the employee's permanent assignment.
+            $branch = Branch::whereKey($branchId)->where('area_id', $areaId)->first();
+            if (!$branch) {
+                return back()->withInput()->withErrors(['branch_id' => 'Select a branch that belongs to the selected area.']);
+            }
+            $companyId = null; // Billing resolves the company through the branch.
+        } else {
+            // Only area-only DTRs require the employee's permanent area/company link.
+            if (!$employee->areas()->where('areas.id', $areaId)->exists()) {
+                return back()->withInput()->withErrors(['area_id' => 'The employee is not assigned to the selected area.']);
+            }
+            if (!$companyId || !DB::table('area_user_company')->where('user_id', $employee->id)->where('area_id', $areaId)->where('company_id', $companyId)->exists()) {
+                return back()->withInput()->withErrors(['company_id' => 'Select a company assigned to this employee in the selected area.']);
+            }
         }
 
-        return DB::transaction(function () use ($request, $dtr, $companyId) {
+        return DB::transaction(function () use ($request, $dtr, $companyId, $branchId, $eventId) {
             $dtr = DailyTimeRecord::whereKey($dtr->id)->lockForUpdate()->firstOrFail();
             $payroll = $dtr->payroll_id ? Payroll::find($dtr->payroll_id) : null;
             if ($payroll && strtolower($payroll->status) === 'paid') {
@@ -128,7 +156,8 @@ class DailyTimeRecordController extends Controller
                 'company_id' => $companyId,
                 'work_date' => $record['work_date'],
                 'area_id' => $record['area_id'],
-                'branch_id' => $record['branch_id'] ?: null,
+                'branch_id' => $branchId ?: null,
+                'company_event_id' => $eventId,
                 'operation_start' => $calculated['operation_start'],
                 'operation_end' => $calculated['operation_end'],
                 'time_in' => $calculated['time_in'],
@@ -367,18 +396,19 @@ class DailyTimeRecordController extends Controller
 
                 $record['company_id'] = (int) $selectedEvent->company_id;
             } else {
-                // Normal DTR entries retain the employee's area/branch restrictions.
-                if (!$employee->areas()->where('areas.id', $areaId)->exists()) {
-                    return back()->withInput()->withErrors(["records.{$index}.area_id" => 'The employee is not assigned to the selected area.']);
-                }
-
                 if ($branchId) {
+                    // Branch DTRs are location-based, not assignment-based. This
+                    // supports relievers across areas and branch staffing changes.
                     $branch = Branch::whereKey($branchId)->where('area_id', $areaId)->first();
-                    if (!$branch || !$employee->branches()->where('branches.id', $branchId)->exists()) {
-                        return back()->withInput()->withErrors(["records.{$index}.branch_id" => 'The selected branch is not assigned to this employee in the selected area.']);
+                    if (!$branch) {
+                        return back()->withInput()->withErrors(["records.{$index}.branch_id" => 'Select a branch that belongs to the selected area.']);
                     }
                     $record['company_id'] = null; // Branch billing resolves company through branch.
                 } else {
+                    // Area/company-only DTRs still require permanent area/company assignment.
+                    if (!$employee->areas()->where('areas.id', $areaId)->exists()) {
+                        return back()->withInput()->withErrors(["records.{$index}.area_id" => 'The employee is not assigned to the selected area.']);
+                    }
                     $companyId = !empty($record['company_id']) ? (int) $record['company_id'] : null;
                     if (!$companyId || !DB::table('area_user_company')->where('user_id', $employee->id)->where('area_id', $areaId)->where('company_id', $companyId)->exists()) {
                         return back()->withInput()->withErrors(["records.{$index}.company_id" => 'Select a company assigned to this employee in the selected area.']);
@@ -762,26 +792,37 @@ class DailyTimeRecordController extends Controller
      */
     private function getAssignedAreasWithBranches(User $employee)
     {
-        // Branches are assigned through branch_user independently of area_user.
-        // Include the parent areas of assigned branches even when the guard was
-        // not separately added to the area's user assignment list.
-        $assignedBranches = $employee->branches()->get();
-        $branchesByArea = $assignedBranches->groupBy('area_id');
+        // Area-level relief personnel can be deployed to any branch, including
+        // branches outside their home area. Other employees retain their normal
+        // assigned-area/assigned-branch choices in the DTR form.
+        $positionName = strtolower(trim((string) optional($employee->position)->name));
+        $canRelieveAcrossBranches = in_array($positionName, [
+            'area supervisor', 'security officer', 'senior officer', 'roving guard',
+        ], true);
 
-        $assignedAreaIds = $employee->areas()->pluck('areas.id');
-        $branchAreaIds = $assignedBranches->pluck('area_id')->filter();
-        $areaIds = $assignedAreaIds->merge($branchAreaIds)->unique()->values();
-
-        if ($areaIds->isEmpty()) {
-            return collect();
+        if ($canRelieveAcrossBranches) {
+            $areas = Area::with('branches')->orderBy('name')->get();
+            $branchesByArea = null;
+        } else {
+            // Branches are assigned through branch_user independently from area_user.
+            $assignedBranches = $employee->branches()->get();
+            $branchesByArea = $assignedBranches->groupBy('area_id');
+            $assignedAreaIds = $employee->areas()->pluck('areas.id');
+            $branchAreaIds = $assignedBranches->pluck('area_id')->filter();
+            $areaIds = $assignedAreaIds->merge($branchAreaIds)->unique()->values();
+            if ($areaIds->isEmpty()) {
+                return collect();
+            }
+            $areas = Area::whereIn('id', $areaIds)->orderBy('name')->get();
         }
 
-        return Area::whereIn('id', $areaIds)->orderBy('name')->get()
-            ->map(function ($area) use ($branchesByArea, $employee) {
-                $area->setRelation(
-                    'branches',
-                    $branchesByArea->get($area->id, collect())->values()
-                );
+        return $areas->map(function ($area) use ($branchesByArea, $employee, $canRelieveAcrossBranches) {
+                if (!$canRelieveAcrossBranches) {
+                    $area->setRelation(
+                        'branches',
+                        $branchesByArea->get($area->id, collect())->values()
+                    );
+                }
                 $area->assigned_companies = DB::table('area_user_company')
                     ->join('companies', 'companies.id', '=', 'area_user_company.company_id')
                     ->where('area_user_company.area_id', $area->id)
