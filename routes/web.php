@@ -47,7 +47,7 @@ Route::group(['middleware' => ['auth']], function () {
     });
 
     Route::resource('clients', ClientController::class);
-    Route::put('/clients/{client}/contract-cost-settings', [ClientController::class, 'saveContractCostSettings'])->name('clients.contract-cost-settings.update');
+    Route::put('/clients/{client}/contract-cost-settings', [\App\Http\Controllers\ClientController::class, 'saveContractCostSettings'])->name('clients.contract-cost-settings.update');
 
     // Client-owned branch operating schedules and closure calendar (temporary access for authenticated users).
     Route::prefix('clients/{client}/branch-calendar')->name('clients.branch-calendar.')->group(function () {
