@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exports\BillingExcelPreviewExport;
+use App\Exports\SimpleBillingExcelExport;
 use App\Models\Company;
 use App\Models\PayrollPeriod;
 use App\Services\Billing\BillingExcelPreviewService;
@@ -14,8 +15,16 @@ class BillingExcelPreviewController extends Controller
     {
         $viewData = $this->buildViewData($request, $period, $preview);
         $viewData['isExcelExport'] = false;
+        $isSimple = collect($viewData['areas'])->isNotEmpty()
+            && collect($viewData['areas'])->every(fn ($area) => ($area['billing_style'] ?? 'contract_based') === 'simple');
 
-        return view('pages.billing.excel-preview', $viewData);
+        $isProvincial = !$isSimple && collect($viewData['areas'])->isNotEmpty()
+            && collect($viewData['areas'])->every(fn ($area) => strtoupper($area['region_type'] ?? 'NCR') === 'PROVINCIAL');
+
+        return view(
+            $isSimple ? 'pages.billing.simple-excel-preview' : ($isProvincial ? 'pages.billing.provincial-excel-preview' : 'pages.billing.excel-preview'),
+            $viewData
+        );
     }
 
     public function export(Request $request, PayrollPeriod $period, BillingExcelPreviewService $preview)
@@ -23,11 +32,22 @@ class BillingExcelPreviewController extends Controller
         $viewData = $this->buildViewData($request, $period, $preview);
         $viewData['isExcelExport'] = true;
 
+        $isSimple = collect($viewData['areas'])->isNotEmpty()
+            && collect($viewData['areas'])->every(fn ($area) => ($area['billing_style'] ?? 'contract_based') === 'simple');
         $periodName = $viewData['data']['name'] ?? ('period-' . $period->id);
         $safePeriodName = preg_replace('/[^A-Za-z0-9_-]+/', '-', $periodName);
         $filename = 'Kingwizard-Billing-' . trim($safePeriodName, '-') . '.xlsx';
 
-        return (new BillingExcelPreviewExport($viewData))->download($filename);
+        $isProvincial = !$isSimple && collect($viewData['areas'])->isNotEmpty()
+            && collect($viewData['areas'])->every(fn ($area) => strtoupper($area['region_type'] ?? 'NCR') === 'PROVINCIAL');
+
+        if ($isSimple) {
+            return (new SimpleBillingExcelExport($viewData))->download(str_replace('Kingwizard-Billing-', 'Kingwizard-Simple-Billing-', $filename));
+        }
+
+        return $isProvincial
+            ? (new \App\Exports\ProvincialBillingExcelExport($viewData))->download(str_replace('Kingwizard-Billing-', 'Kingwizard-Provincial-Billing-', $filename))
+            : (new BillingExcelPreviewExport($viewData))->download($filename);
     }
 
     private function buildViewData(Request $request, PayrollPeriod $period, BillingExcelPreviewService $preview): array

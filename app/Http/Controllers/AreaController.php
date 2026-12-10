@@ -18,7 +18,7 @@ class AreaController extends Controller
             'client_id' => 'required|exists:clients,id',
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'region_id' => 'nullable|exists:regions,id',
+            'region_id' => 'required_if:region_type,Provincial|nullable|exists:regions,id',
             'region_type' => 'required|in:NCR,Provincial',
 
             // Temporary compatibility with the existing column.
@@ -42,7 +42,7 @@ class AreaController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'region_id' => 'nullable|exists:regions,id',
+            'region_id' => 'required_if:region_type,Provincial|nullable|exists:regions,id',
             'region_type' => 'required|in:NCR,Provincial',
 
             // Temporary compatibility with the existing column.

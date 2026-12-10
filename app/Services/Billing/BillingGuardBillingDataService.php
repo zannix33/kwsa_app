@@ -3,6 +3,7 @@
 namespace App\Services\Billing;
 
 use App\Models\PayrollPeriod;
+use App\Models\Payroll;
 
 /**
  * Combines guard-level attendance/rate details with contract-cost components.
@@ -25,7 +26,52 @@ class BillingGuardBillingDataService
     public function buildForPeriod(PayrollPeriod $period): array
     {
         $result = $this->details->buildForPeriod($period);
-        $areaTotals = [];
+
+        // Simple Style Billing can pass through period allowances/reimbursements
+        // already recorded in payroll. Allocate a user's period items across
+        // their billable area/company assignments by attended-day share so an
+        // employee working for multiple companies is not billed the full item twice.
+        $payrolls = Payroll::with('items')
+            ->where('payroll_period_id', $period->id)
+            ->get()
+            ->keyBy('user_id');
+        $attendanceByUser = [];
+        foreach ($result['areas'] as $areaData) {
+            foreach (($areaData['branches'] ?? []) as $branchData) {
+                foreach (($branchData['guards'] ?? []) as $guardData) {
+                    $userId = (int) ($guardData['user_id'] ?? 0);
+                    $attendanceByUser[$userId] = ($attendanceByUser[$userId] ?? 0) + (int) ($guardData['attended_days'] ?? 0);
+                }
+            }
+        }
+
+        foreach ($result['areas'] as &$areaData) {
+            foreach (($areaData['branches'] ?? []) as &$branchData) {
+                foreach (($branchData['guards'] ?? []) as &$guardData) {
+                    $userId = (int) ($guardData['user_id'] ?? 0);
+                    $payroll = $payrolls->get($userId);
+                    $allowanceItems = $payroll ? $payroll->items->filter(function ($item) {
+                        $code = strtoupper((string) $item->code);
+                        return $item->type === 'earning'
+                            && strpos($code, 'ALLOWANCE-') === 0;
+                    }) : collect();
+                    $totalAttendance = max(1, (int) ($attendanceByUser[$userId] ?? 0));
+                    $share = (int) ($guardData['attended_days'] ?? 0) / $totalAttendance;
+                    $guardData['billing_allowances'] = $allowanceItems->map(function ($item) use ($share) {
+                        return [
+                            'payroll_item_id' => $item->id,
+                            'code' => $item->code,
+                            'description' => $item->description,
+                            'amount' => round((float) $item->amount * $share, 2),
+                        ];
+                    })->values()->all();
+                    $guardData['billing_allowance_total'] = round(collect($guardData['billing_allowances'])->sum('amount'), 2);
+                }
+                unset($guardData);
+            }
+            unset($branchData);
+        }
+        unset($areaData);
 
         foreach ($result['areas'] as &$area) {
             $area['totals'] = [

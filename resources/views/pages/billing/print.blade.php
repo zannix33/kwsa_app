@@ -1,4 +1,5 @@
 <!doctype html>
+@php($isSimpleBilling = data_get($billing->calculation_snapshot, 'billing_settings.billing_style') === 'simple')
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -97,7 +98,9 @@
             <div class="sum-row"><span>Agency Fee</span><span>₱{{ number_format((float)$billing->agency_fee_amount, 2) }}</span></div>
             <div class="sum-row"><span>Retirement Fund</span><span>₱{{ number_format((float)$billing->retirement_fund_amount, 2) }}</span></div>
             <div class="sum-row"><span>Penalties</span><span>₱{{ number_format((float)$billing->penalties_amount, 2) }}</span></div>
-            <div class="sum-row"><span>EWT</span><span>₱{{ number_format((float)$billing->ewt_amount, 2) }}</span></div>
+            @unless($isSimpleBilling)
+                <div class="sum-row"><span>EWT</span><span>₱{{ number_format((float)$billing->ewt_amount, 2) }}</span></div>
+            @endunless
             <div class="sum-row"><span>VAT</span><span>₱{{ number_format((float)$billing->vat_amount, 2) }}</span></div>
             <div class="sum-row total"><span>Total Due</span><span>₱{{ number_format((float)$billing->total_amount, 2) }}</span></div>
         </div></div>

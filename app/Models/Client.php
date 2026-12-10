@@ -11,6 +11,7 @@ class Client extends Model
 
     protected $fillable = [
         'name', 'active', 'category', 'age_limit',
+        'billing_style', 'agency_fee_percentage', 'include_retirement_contribution',
         'apply_overtime_rate', 'apply_night_diff_rate',
         'premium_combination_method',
     ];
@@ -18,6 +19,8 @@ class Client extends Model
     protected $casts = [
         'apply_overtime_rate' => 'boolean',
         'apply_night_diff_rate' => 'boolean',
+        'agency_fee_percentage' => 'decimal:2',
+        'include_retirement_contribution' => 'boolean',
     ];
 
     public function areas()

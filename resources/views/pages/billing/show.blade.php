@@ -5,6 +5,7 @@
 @endpush
 
 @section('content')
+@php($isSimpleBilling = data_get($billing->calculation_snapshot, 'billing_settings.billing_style') === 'simple')
 <div class="container-fluid">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
@@ -87,7 +88,9 @@
                     <div class="d-flex justify-content-between mb-2"><span>Agency Fee</span><strong>₱{{ number_format((float) $billing->agency_fee_amount, 2) }}</strong></div>
                     <div class="d-flex justify-content-between mb-2"><span>Retirement Fund</span><strong>₱{{ number_format((float) $billing->retirement_fund_amount, 2) }}</strong></div>
                     <div class="d-flex justify-content-between mb-2"><span>Penalties</span><strong>₱{{ number_format((float) $billing->penalties_amount, 2) }}</strong></div>
-                    <div class="d-flex justify-content-between mb-2"><span>EWT</span><strong>₱{{ number_format((float) $billing->ewt_amount, 2) }}</strong></div>
+                    @unless($isSimpleBilling)
+                        <div class="d-flex justify-content-between mb-2"><span>EWT</span><strong>₱{{ number_format((float) $billing->ewt_amount, 2) }}</strong></div>
+                    @endunless
                     <div class="d-flex justify-content-between mb-2"><span>VAT</span><strong>₱{{ number_format((float) $billing->vat_amount, 2) }}</strong></div>
                     <hr>
                     <div class="d-flex justify-content-between"><span class="h5 mb-0">Total</span><strong class="h5 mb-0">₱{{ number_format((float) $billing->total_amount, 2) }}</strong></div>

@@ -50,19 +50,24 @@ class BillingGenerationService
                 }
                 $groups[$key]['branches'][] = $branch;
             }
-            foreach (($area['events'] ?? []) as $event) {
-                if (empty($event['company_id']) || empty($event['guards'])) continue;
-                $key = $area['area_id'] . '|' . $event['company_id'];
-                if (!isset($groups[$key])) {
-                    $groups[$key] = [
-                        'area' => $area,
-                        'company_id' => $event['company_id'],
-                        'company_name' => $event['company_name'],
-                        'branches' => [],
-                        'events' => [],
-                    ];
+            // Company Events stay on the existing Contract-Based/Event Billing path.
+            if (($area['billing_style'] ?? 'contract_based') !== 'simple') {
+                foreach (($area['events'] ?? []) as $event) {
+                    if (empty($event['company_id']) || empty($event['guards'])) {
+                        continue;
+                    }
+                    $key = $area['area_id'] . '|' . $event['company_id'];
+                    if (!isset($groups[$key])) {
+                        $groups[$key] = [
+                            'area' => $area,
+                            'company_id' => $event['company_id'],
+                            'company_name' => $event['company_name'],
+                            'branches' => [],
+                            'events' => [],
+                        ];
+                    }
+                    $groups[$key]['events'][] = $event;
                 }
-                $groups[$key]['events'][] = $event;
             }
         }
 
@@ -146,6 +151,13 @@ class BillingGenerationService
                     'unassigned_branches_excluded' => $unassigned,
                     'unassigned_personnel_excluded' => $unassignedPersonnel,
                     'area_personnel_count' => (int) collect($group['branches'])->filter(fn ($b) => !empty($b['is_area_personnel']))->sum(fn ($b) => count($b['guards'] ?? [])),
+                    'billing_settings' => [
+                        'billing_style' => $group['area']['billing_style'] ?? 'contract_based',
+                        'agency_fee_percentage' => (float) ($group['area']['agency_fee_percentage'] ?? 20),
+                        'include_retirement_contribution' => (bool) ($group['area']['include_retirement_contribution'] ?? true),
+                        'ewt_enabled' => ($group['area']['billing_style'] ?? 'contract_based') !== 'simple',
+                    'events_use_contract_based' => true,
+                    ],
                     'premium_policy' => [
                         'client_id' => $group['area']['client_id'] ?? null,
                         'apply_overtime_rate' => $group['area']['apply_overtime_rate'] ?? true,
@@ -195,8 +207,22 @@ class BillingGenerationService
                 foreach ($rows as $guard) {
                     $v = $guard['billing'];
                     $branchId = $guard['_branch_id'];
-                    $items = [
+                    $isSimpleBilling = ($v['billing_style'] ?? 'contract_based') === 'simple';
+                    $benefits = $v['benefit_components'] ?? [];
+                    $items = $isSimpleBilling ? [
+                        ['BASIC_PAY', 'Basic pay / average monthly pay (half month)', 'amount', 1, $benefits['average_pay_month'] ?? 0],
+                        ['THIRTEENTH_MONTH', '13th month pay provision', 'amount', 1, $benefits['thirteenth_month_pay'] ?? 0],
+                        ['FIVE_DAY_INCENTIVE', 'Five-day incentive provision', 'amount', 1, $benefits['five_day_incentive'] ?? 0],
+                        ['UNIFORM_ALLOWANCE', 'Uniform allowance', 'amount', 1, $benefits['uniform_allowance'] ?? 0],
+                        ['SSS_PREMIUM', 'SSS contribution', 'amount', 1, $benefits['sss_premium'] ?? 0],
+                        ['PHILHEALTH', 'PhilHealth contribution', 'amount', 1, $benefits['philhealth'] ?? 0],
+                        ['HDMF', 'HDMF / Pag-IBIG contribution', 'amount', 1, $benefits['pagibig'] ?? 0],
+                        ['ECC', 'ECC contribution', 'amount', 1, $benefits['ecc_contribution'] ?? 0],
+                    ] : [
                         ['BASE_CONTRACT', 'Half-month contract base', 'guards', 1, $v['half_month_rate']],
+                    ];
+                    $items = array_merge($items, [
+                        ['ADDITIONAL_POST', 'Additional post', 'amount', 1, $v['additional_post_amount'] ?? 0],
                         ['REGULAR_OT', 'Regular overtime', 'amount', 1, $v['regular_ot']],
                         ['SPECIAL_OT', 'Sunday / special overtime', 'amount', 1, $v['special_ot']],
                         ['HOLIDAY_OT', 'Legal holiday overtime', 'amount', 1, $v['holiday_ot']],
@@ -204,11 +230,11 @@ class BillingGenerationService
                         ['SPECIAL_ND', 'Sunday / special night differential', 'amount', 1, $v['special_nd']],
                         ['HOLIDAY_ND', 'Legal holiday night differential', 'amount', 1, $v['holiday_nd']],
                         ['LATE_UNDERTIME', 'Late / undertime deduction', 'amount', 1, -$v['deductions']],
-                        ['AGENCY_FEE', 'Agency fee (20%)', 'amount', 1, $v['agency_fee']],
+                        ['AGENCY_FEE', 'Agency fee ('.number_format((float) ($v['agency_fee_percentage'] ?? 20), 2).'%)', 'amount', 1, $v['agency_fee']],
                         ['EWT', 'Expanded withholding tax (2% of agency fee)', 'amount', 1, -$v['ewt']],
                         ['RETIREMENT_FUND', 'Retirement fund (half month)', 'amount', 1, $v['retirement_half']],
                         ['PENALTY', 'Penalty', 'amount', 1, -$v['penalty_amount']],
-                    ];
+                    ]);
 
                     foreach ($items as [$code, $description, $unit, $qty, $amount]) {
                         if (abs((float) $amount) < 0.005) {
@@ -225,7 +251,26 @@ class BillingGenerationService
                             'unit' => $unit,
                             'rate' => $amount,
                             'amount' => round($amount, 2),
+                            'payroll_item_id' => null,
                             'calculation_details' => $v,
+                        ]);
+                    }
+                    foreach (($v['allowance_items'] ?? []) as $allowanceItem) {
+                        $allowanceAmount = (float) ($allowanceItem['amount'] ?? 0);
+                        if (abs($allowanceAmount) < 0.005) continue;
+                        BillingItem::create([
+                            'billing_id' => $billing->id,
+                            'branch_id' => $branchId,
+                            'user_id' => $guard['user_id'],
+                            'payroll_item_id' => $allowanceItem['payroll_item_id'] ?? null,
+                            'code' => $allowanceItem['code'] ?? 'SIMPLE_ALLOWANCE',
+                            'type' => 'charge',
+                            'description' => $allowanceItem['description'] ?? 'Allowance',
+                            'quantity' => 1,
+                            'unit' => 'amount',
+                            'rate' => $allowanceAmount,
+                            'amount' => round($allowanceAmount, 2),
+                            'calculation_details' => $allowanceItem,
                         ]);
                     }
                 }

@@ -89,6 +89,32 @@
 
 
                     <hr>
+                    <h5>Billing Style</h5>
+                    <p class="text-muted">Choose the billing calculation and presentation used for this client. Existing Contract-Based Billing remains unchanged.</p>
+                    <div class="form-group">
+                        <label for="billing_style">Billing Style</label>
+                        <select class="form-control" id="billing_style" name="billing_style" required>
+                            <option value="contract_based" {{ old('billing_style', 'contract_based') == 'contract_based' ? 'selected' : '' }}>Contract-Based Billing</option>
+                            <option value="simple" {{ old('billing_style', 'contract_based') == 'simple' ? 'selected' : '' }}>Simple Style Billing</option>
+                        </select>
+                        <small class="form-text text-muted">Company Events continue through the existing Contract-Based/Event Billing process and are not a selectable billing style.</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="agency_fee_percentage">Agency Fee (%)</label>
+                        <input type="number" class="form-control" id="agency_fee_percentage" name="agency_fee_percentage"
+                               min="0" max="100" step="0.01" value="{{ old('agency_fee_percentage', 20) }}" required>
+                        <small class="form-text text-muted">Used by Simple Style Billing. Set the percentage agreed with this client.</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="include_retirement_contribution">Include Retirement Contribution</label>
+                        <select class="form-control" id="include_retirement_contribution" name="include_retirement_contribution" required>
+                            <option value="1" {{ old('include_retirement_contribution', '1') == '1' ? 'selected' : '' }}>Yes</option>
+                            <option value="0" {{ old('include_retirement_contribution', '1') == '0' ? 'selected' : '' }}>No</option>
+                        </select>
+                        <small class="form-text text-muted">This setting applies to Simple Style Billing only.</small>
+                    </div>
+
+                    <hr>
                     <h5>Overtime & Night Differential Premiums</h5>
                     <p class="text-muted">Disabling a premium does not remove recorded DTR hours. Hours remain payable at the base rate.</p>
                     <div class="form-group">

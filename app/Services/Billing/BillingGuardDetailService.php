@@ -4,6 +4,7 @@ namespace App\Services\Billing;
 
 use App\Models\DailyTimeRecord;
 use App\Models\PayRate;
+use App\Models\Region;
 use App\Models\PayrollPeriod;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -48,7 +49,7 @@ class BillingGuardDetailService
             $area = $dtr->area ?: optional($dtr->branch)->area;
             $branch = $dtr->branch;
 
-            if (!$area || !$area->region_id) {
+            if (!$area || (strtoupper((string) ($area->region_type ?: 'NCR')) !== 'NCR' && !$area->region_id)) {
                 throw ValidationException::withMessages([
                     'billing' => "DTR #{$dtr->id} has no area with a regional assignment.",
                 ]);
@@ -83,7 +84,8 @@ class BillingGuardDetailService
             }
 
             $workDate = Carbon::parse($dtr->work_date)->toDateString();
-            $rate = $this->regionalRateForDate((int) $area->region_id, $workDate);
+            $rateRegionId = $this->billingRegionIdForArea($area);
+            $rate = $this->regionalRateForDate($rateRegionId, $workDate);
             $dailyRate = (float) $rate->daily_rate;
             $hourlyRate = $dailyRate / 8;
 
@@ -101,10 +103,14 @@ class BillingGuardDetailService
                     'area_name' => $area->name,
                     'client_id' => $area->client_id,
                     'client_name' => optional($area->client)->name,
+                    'billing_style' => $area->client->billing_style ?? 'contract_based',
+                    'agency_fee_percentage' => (float) ($area->client->agency_fee_percentage ?? 20),
+                    'include_retirement_contribution' => $area->client ? (bool) $area->client->include_retirement_contribution : true,
                     'apply_overtime_rate' => $area->client ? (bool) $area->client->apply_overtime_rate : true,
                     'apply_night_diff_rate' => $area->client ? (bool) $area->client->apply_night_diff_rate : true,
                     'premium_combination_method' => $area->client->premium_combination_method ?? 'billing_formula',
                     'region_id' => $area->region_id,
+                    'region_type' => $area->region_type ?: 'NCR',
                     'branches' => [],
                 ];
             }
@@ -255,10 +261,14 @@ class BillingGuardDetailService
                     'area_name' => $area->name,
                     'client_id' => $area->client_id,
                     'client_name' => optional($area->client)->name,
+                    'billing_style' => $area->client->billing_style ?? 'contract_based',
+                    'agency_fee_percentage' => (float) ($area->client->agency_fee_percentage ?? 20),
+                    'include_retirement_contribution' => $area->client ? (bool) $area->client->include_retirement_contribution : true,
                     'apply_overtime_rate' => $area->client ? (bool) $area->client->apply_overtime_rate : true,
                     'apply_night_diff_rate' => $area->client ? (bool) $area->client->apply_night_diff_rate : true,
                     'premium_combination_method' => $area->client->premium_combination_method ?? 'billing_formula',
                     'region_id' => $area->region_id,
+                    'region_type' => $area->region_type ?: 'NCR',
                     'branches' => [],
                     'events' => [],
                 ];
@@ -362,6 +372,31 @@ class BillingGuardDetailService
             'unassigned_branches' => array_values($unassignedBranches),
             'unassigned_personnel' => array_values($unassignedPersonnel),
         ];
+    }
+
+    /**
+     * Resolve the wage-rate region from the Area's client-selected billing type.
+     * NCR classification deliberately overrides the geographical region selection.
+     * Provincial classification uses the Area's selected geographical region.
+     */
+    protected function billingRegionIdForArea($area): int
+    {
+        $regionType = strtoupper((string) ($area->region_type ?: 'NCR'));
+
+        if ($regionType === 'NCR') {
+            $ncrId = Region::query()->where('code', 'NCR')->value('id');
+            if ($ncrId) {
+                return (int) $ncrId;
+            }
+        }
+
+        if (!empty($area->region_id)) {
+            return (int) $area->region_id;
+        }
+
+        throw ValidationException::withMessages([
+            'billing' => "Area {$area->name} must have a geographical region selected for Provincial billing, or the NCR region must be seeded for NCR billing.",
+        ]);
     }
 
     protected function regionalRateForDate(int $regionId, string $workDate): PayRate
