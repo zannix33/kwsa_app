@@ -46,7 +46,7 @@ class BillingExcelPreviewController extends Controller
         }
 
         return $isProvincial
-            ? (new \App\Exports\ProvincialBillingExcelExport($viewData))->download(str_replace('Kingwizard-Billing-', 'Kingwizard-Provincial-Billing-', $filename))
+            ? (new BillingExcelPreviewExport($viewData, true))->download(str_replace('Kingwizard-Billing-', 'Kingwizard-Provincial-Billing-', $filename))
             : (new BillingExcelPreviewExport($viewData))->download($filename);
     }
 
