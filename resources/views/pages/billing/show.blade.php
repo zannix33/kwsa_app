@@ -14,6 +14,10 @@
         </div>
         <div class="d-flex gap-2">
             <a href="{{ route('billing.print', $billing) }}" class="btn btn-primary" target="_blank" rel="noopener">Print / Save as PDF</a>
+            @if(data_get($billing->calculation_snapshot, 'snapshot_version', 0) >= 2)
+                <a href="{{ route('billing.historical-excel-preview', $billing) }}" class="btn btn-outline-primary">Historical Excel Preview</a>
+                <a href="{{ route('billing.historical-excel-export', $billing) }}" class="btn btn-outline-success">Export Historical Excel</a>
+            @endif
             <a href="{{ route('billing.index') }}" class="btn btn-outline-secondary">Back to Billing</a>
         </div>
     </div>

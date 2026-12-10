@@ -13,9 +13,15 @@
 </style>
 </head>
 <body>
+@if(!empty($isHistoricalSnapshot))
+<div class="no-print" style="padding:10px 14px;margin-bottom:12px;background:#eef5ff;border:1px solid #9bbce8;border-radius:4px">
+    <strong>Historical billing snapshot</strong> — {{ $historicalBilling->invoice_number ?: 'Draft #'.$historicalBilling->id }}.
+    This preview uses the saved calculation values from billing generation and does not read current client settings or PayRates.
+</div>
+@endif
 <div class="no-print" style="display:flex;gap:10px;margin-bottom:12px">
     @if(!($isExcelExport ?? false))
-        <a href="{{ route('billing.excel-export', array_merge(['period' => $period->id], request()->query())) }}"
+        <a href="{{ !empty($isHistoricalSnapshot) ? route('billing.historical-excel-export', $historicalBilling) : route('billing.excel-export', array_merge(['period' => $period->id], request()->query())) }}"
            style="display:inline-block;padding:9px 16px;background:#1769aa;color:#fff;text-decoration:none;border-radius:4px;font-weight:700">
             Export as Excel
         </a>

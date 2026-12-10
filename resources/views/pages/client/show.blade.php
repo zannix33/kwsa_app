@@ -96,6 +96,79 @@
 
 
         <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>Contract Cost Configuration</strong>
+                <button type="button" class="btn btn-sm btn-outline-primary" data-toggle="modal" data-target="#contractCostSettingsModal">
+                    <i class="fa fa-cog"></i> Configure
+                </button>
+            </div>
+            <div class="card-body">
+                @if($client->contract_cost_config_enabled)
+                    <span class="badge badge-success">Enabled</span>
+                    <span class="text-muted ml-2">Billing selects NCR or Provincial contribution settings using each area's region type. Minimum wage continues to come from PayRates.</span>
+                @else
+                    <span class="badge badge-secondary">Disabled</span>
+                    <span class="text-muted ml-2">This client continues to use the existing PayRates-based contract calculation.</span>
+                @endif
+            </div>
+        </div>
+
+        <div class="modal fade" id="contractCostSettingsModal" tabindex="-1" role="dialog" aria-labelledby="contractCostSettingsTitle" aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
+                <div class="modal-content">
+                    <form method="POST" action="{{ route('clients.contract-cost-settings.update', $client) }}">
+                        @csrf @method('PUT')
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="contractCostSettingsTitle">{{ $client->name }} — Contract Cost Settings</h5>
+                            <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="alert alert-info">Minimum wage is not configured here. It is retrieved from the PayRates table based on the area's region and applicable rate date. These settings only define the client's contract contributions and allowances.</div>
+                            <div class="form-group">
+                                <label for="contract_cost_config_enabled">Use client-specific contract cost configuration?</label>
+                                <select class="form-control" id="contract_cost_config_enabled" name="contract_cost_config_enabled" required>
+                                    <option value="1" {{ old('contract_cost_config_enabled', $client->contract_cost_config_enabled ? 1 : 0) == 1 ? 'selected' : '' }}>Enabled — use the regional settings below</option>
+                                    <option value="0" {{ old('contract_cost_config_enabled', $client->contract_cost_config_enabled ? 1 : 0) == 0 ? 'selected' : '' }}>Disabled — use existing PayRates-based calculation</option>
+                                </select>
+                            </div>
+                            <div class="row">
+                                @foreach(['ncr' => 'NCR', 'provincial' => 'Provincial'] as $regionKey => $regionLabel)
+                                    <div class="col-lg-6 mb-3">
+                                        <div class="card h-100">
+                                            <div class="card-header"><strong>{{ $regionLabel }} Contributions</strong></div>
+                                            <div class="card-body">
+                                                @php
+                                                    $fields = [
+                                                        'sss_premium' => ['SSS Premium (₱)', 'number'],
+                                                        'ecc_contribution' => ['ECC Contribution (₱)', 'number'],
+                                                        'philhealth_rate' => ['PhilHealth Rate (%)', 'number'],
+                                                        'pagibig_fund' => ['Pag-IBIG Fund (₱)', 'number'],
+                                                        'uniform_allowance' => ['Uniform Allowance (₱)', 'number'],
+                                                    ];
+                                                @endphp
+                                                @foreach($fields as $field => $meta)
+                                                    @php $inputName = $regionKey.'_'.$field; @endphp
+                                                    <div class="form-group mb-2">
+                                                        <label for="{{ $inputName }}">{{ $meta[0] }}</label>
+                                                        <input type="number" step="0.01" min="0" class="form-control" id="{{ $inputName }}" name="{{ $inputName }}" value="{{ old($inputName, $client->{$inputName}) }}" required>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Save Configuration</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
                 <div class="card-header"><strong>Branch Operating Calendar</strong></div>
                 <div class="card-body">
                     <p class="text-muted mb-3">Manage this client's normal weekly operating days and special closure dates. These settings do not change billing, payroll, or attendance.</p>

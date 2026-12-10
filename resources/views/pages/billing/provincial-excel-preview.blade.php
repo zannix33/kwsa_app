@@ -13,6 +13,12 @@
 </style>
 </head>
 <body>
+@if(!empty($isHistoricalSnapshot))
+<div class="no-print" style="padding:10px 14px;margin-bottom:12px;background:#eef5ff;border:1px solid #9bbce8;border-radius:4px">
+    <strong>Historical billing snapshot</strong> — {{ $historicalBilling->invoice_number ?: 'Draft #'.$historicalBilling->id }}.
+    This preview uses the saved calculation values from billing generation and does not read current client settings or PayRates.
+</div>
+@endif
 <style>
 .provincial-tabs{position:sticky;bottom:0;z-index:1000;background:#f4f6f8;border-top:1px solid #8a8a8a;padding:8px;display:flex;gap:4px;overflow-x:auto}
 .provincial-tabs button{border:1px solid #777;background:#e7eaf0;padding:7px 13px;white-space:nowrap;cursor:pointer;font-weight:600}
@@ -26,7 +32,7 @@
 </div>
 <div class="no-print" style="display:flex;gap:10px;margin-bottom:12px">
     @if(!($isExcelExport ?? false))
-        <a href="{{ route('billing.excel-export', array_merge(['period' => $period->id], request()->query())) }}"
+        <a href="{{ !empty($isHistoricalSnapshot) ? route('billing.historical-excel-export', $historicalBilling) : route('billing.excel-export', array_merge(['period' => $period->id], request()->query())) }}"
            style="display:inline-block;padding:9px 16px;background:#1769aa;color:#fff;text-decoration:none;border-radius:4px;font-weight:700">
             Export as Excel
         </a>

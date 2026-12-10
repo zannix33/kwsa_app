@@ -80,7 +80,11 @@
                         <td>
                             <a href="{{ route('billing.show', $billing) }}">View</a> |
                             <a href="{{ route('billing.print', $billing) }}">Print</a> |
-                            <a href="{{ route('billing.excel-preview', ['period' => $billing->payroll_period_id, 'company_id' => $billing->company_id, 'area_id' => $billing->area_id]) }}">Excel preview</a>
+                            @if(data_get($billing->calculation_snapshot, 'snapshot_version', 0) >= 2)
+                                <a href="{{ route('billing.historical-excel-preview', $billing) }}">Historical Excel preview</a>
+                            @else
+                                <span class="text-muted" title="This billing was generated before historical Excel snapshots were added">Historical Excel snapshot unavailable</span>
+                            @endif
                         </td>
                     </tr>
                 @empty

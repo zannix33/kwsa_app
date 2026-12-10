@@ -112,6 +112,7 @@ class BillingGenerationService
                 $rows = collect($group['branches'])->flatMap(function ($branch) {
                     return collect($branch['guards'])->map(function ($guard) use ($branch) {
                         $guard['_branch_id'] = $branch['branch_id'];
+                        $guard['_branch_name'] = $branch['branch_name'] ?? '';
                         return $guard;
                     });
                 })->values();
@@ -138,6 +139,34 @@ class BillingGenerationService
                     'area_id' => $group['area']['area_id'],
                     'area_name' => $group['area']['area_name'],
                     'period_id' => $period->id,
+                    'snapshot_version' => 2,
+                    'generated_at' => now()->toIso8601String(),
+                    'area_settings' => [
+                        'region_type' => $group['area']['region_type'] ?? 'NCR',
+                        'billing_style' => $group['area']['billing_style'] ?? 'contract_based',
+                        'agency_fee_percentage' => (float) ($group['area']['agency_fee_percentage'] ?? 20),
+                        'include_retirement_contribution' => (bool) ($group['area']['include_retirement_contribution'] ?? true),
+                        'apply_overtime_rate' => $group['area']['apply_overtime_rate'] ?? true,
+                        'apply_night_diff_rate' => $group['area']['apply_night_diff_rate'] ?? true,
+                        'premium_combination_method' => $group['area']['premium_combination_method'] ?? 'billing_formula',
+                    ],
+                    // Full per-guard source rows make future historical previews/exports
+                    // independent of current client settings, PayRates and calculator code.
+                    'guard_rows' => $rows->map(function ($guard) {
+                        return [
+                            'branch_id' => $guard['_branch_id'] ?? null,
+                            'branch_name' => $guard['_branch_name'] ?? null,
+                            'guard' => $guard,
+                        ];
+                    })->values()->all(),
+                    'event_rows' => $eventRows->map(function ($guard) {
+                        return [
+                            'event_id' => $guard['_event_id'] ?? null,
+                            'event_name' => $guard['_event_name'] ?? null,
+                            'branch_id' => $guard['_event_branch_id'] ?? null,
+                            'guard' => $guard,
+                        ];
+                    })->values()->all(),
                     'branch_ids' => $branchIds->all(),
                     'branch_names' => collect($group['branches'])->pluck('branch_name')->values()->all(),
                     'guard_count' => $rows->count(),
@@ -155,6 +184,7 @@ class BillingGenerationService
                         'billing_style' => $group['area']['billing_style'] ?? 'contract_based',
                         'agency_fee_percentage' => (float) ($group['area']['agency_fee_percentage'] ?? 20),
                         'include_retirement_contribution' => (bool) ($group['area']['include_retirement_contribution'] ?? true),
+                        'contract_cost_configuration' => collect($rows)->map(function ($guard) { return $guard['contract_cost_configuration'] ?? null; })->filter()->unique()->values()->all(),
                         'ewt_enabled' => ($group['area']['billing_style'] ?? 'contract_based') !== 'simple',
                     'events_use_contract_based' => true,
                     ],

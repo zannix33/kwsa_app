@@ -3,6 +3,7 @@
 namespace App\Services\Billing;
 
 use App\Models\PayrollPeriod;
+use App\Models\Client;
 use App\Models\Payroll;
 
 /**
@@ -26,6 +27,8 @@ class BillingGuardBillingDataService
     public function buildForPeriod(PayrollPeriod $period): array
     {
         $result = $this->details->buildForPeriod($period);
+        $clientIds = collect($result['areas'])->pluck('client_id')->filter()->unique();
+        $clients = Client::whereIn('id', $clientIds)->get()->keyBy('id');
 
         // Simple Style Billing can pass through period allowances/reimbursements
         // already recorded in payroll. Allocate a user's period items across
@@ -111,7 +114,24 @@ class BillingGuardBillingDataService
                     }
 
                     $dailyRate = array_sum($rateByDate) / count($rateByDate);
-                    $guard['contract_cost'] = $this->costs->calculate($dailyRate);
+                    $client = $clients->get($area['client_id'] ?? null);
+                    $regionPrefix = strtoupper((string) ($area['region_type'] ?? 'NCR')) === 'PROVINCIAL' ? 'provincial' : 'ncr';
+                    $settings = null;
+                    if ($client && $client->contract_cost_config_enabled && ($area['billing_style'] ?? 'contract_based') === 'contract_based') {
+                        $settings = [
+                            'sss_premium' => $client->{$regionPrefix.'_sss_premium'},
+                            'ecc_contribution' => $client->{$regionPrefix.'_ecc_contribution'},
+                            'philhealth_rate' => $client->{$regionPrefix.'_philhealth_rate'},
+                            'pagibig_fund' => $client->{$regionPrefix.'_pagibig_fund'},
+                            'uniform_allowance' => $client->{$regionPrefix.'_uniform_allowance'},
+                        ];
+                    }
+                    $guard['contract_cost'] = $this->costs->calculate($dailyRate, $settings);
+                    $guard['contract_cost_configuration'] = [
+                        'enabled' => (bool) ($client && $client->contract_cost_config_enabled),
+                        'region_type' => $regionPrefix,
+                        'settings' => $settings,
+                    ];
                     $guard['billing_daily_rate'] = round($dailyRate, 2);
                     $guard['billing_hourly_rate'] = round($dailyRate / 8, 6);
 

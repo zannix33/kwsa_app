@@ -13,7 +13,9 @@ class Client extends Model
         'name', 'active', 'category', 'age_limit',
         'billing_style', 'agency_fee_percentage', 'include_retirement_contribution',
         'apply_overtime_rate', 'apply_night_diff_rate',
-        'premium_combination_method',
+        'premium_combination_method', 'contract_cost_config_enabled',
+        'ncr_sss_premium', 'ncr_ecc_contribution', 'ncr_philhealth_rate', 'ncr_pagibig_fund', 'ncr_uniform_allowance',
+        'provincial_sss_premium', 'provincial_ecc_contribution', 'provincial_philhealth_rate', 'provincial_pagibig_fund', 'provincial_uniform_allowance',
     ];
 
     protected $casts = [
@@ -21,6 +23,7 @@ class Client extends Model
         'apply_night_diff_rate' => 'boolean',
         'agency_fee_percentage' => 'decimal:2',
         'include_retirement_contribution' => 'boolean',
+        'contract_cost_config_enabled' => 'boolean',
     ];
 
     public function areas()

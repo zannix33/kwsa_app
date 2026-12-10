@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Exports\BillingExcelPreviewExport;
 use App\Exports\SimpleBillingExcelExport;
 use App\Models\Company;
+use App\Models\Billing;
+use App\Services\Billing\BillingHistoricalSnapshotService;
 use App\Models\PayrollPeriod;
 use App\Services\Billing\BillingExcelPreviewService;
 use Illuminate\Http\Request;
@@ -48,6 +50,38 @@ class BillingExcelPreviewController extends Controller
         return $isProvincial
             ? (new BillingExcelPreviewExport($viewData, true))->download(str_replace('Kingwizard-Billing-', 'Kingwizard-Provincial-Billing-', $filename))
             : (new BillingExcelPreviewExport($viewData))->download($filename);
+    }
+
+
+    public function showHistorical(Billing $billing, BillingHistoricalSnapshotService $snapshots)
+    {
+        $viewData = $snapshots->build($billing);
+        $viewData['isExcelExport'] = false;
+        $isSimple = ($viewData['areas'][0]['billing_style'] ?? 'contract_based') === 'simple';
+        $isProvincial = !$isSimple && strtoupper($viewData['areas'][0]['region_type'] ?? 'NCR') === 'PROVINCIAL';
+        $viewData['isHistoricalSnapshot'] = true;
+
+        return view(
+            $isSimple ? 'pages.billing.simple-excel-preview' : ($isProvincial ? 'pages.billing.provincial-excel-preview' : 'pages.billing.excel-preview'),
+            $viewData
+        );
+    }
+
+    public function exportHistorical(Billing $billing, BillingHistoricalSnapshotService $snapshots)
+    {
+        $viewData = $snapshots->build($billing);
+        $viewData['isExcelExport'] = true;
+        $periodName = data_get($viewData['data'], 'period.name', 'historical-billing-'.$billing->id);
+        $safePeriodName = preg_replace('/[^A-Za-z0-9_-]+/', '-', $periodName);
+        $filename = 'Kingwizard-Historical-Billing-' . trim($safePeriodName, '-') . '.xlsx';
+        $style = $viewData['areas'][0]['billing_style'] ?? 'contract_based';
+        $provincial = strtoupper($viewData['areas'][0]['region_type'] ?? 'NCR') === 'PROVINCIAL';
+
+        if ($style === 'simple') {
+            return (new SimpleBillingExcelExport($viewData))->download($filename);
+        }
+
+        return (new BillingExcelPreviewExport($viewData, $provincial))->download($filename);
     }
 
     private function buildViewData(Request $request, PayrollPeriod $period, BillingExcelPreviewService $preview): array

@@ -8,7 +8,10 @@
 </style>
 </head>
 <body>
-<div class="toolbar"><a href="{{ route('billing.excel-export', array_merge(['period' => $period->id], request()->query())) }}">Export Simple Billing to Excel</a></div>
+@if(!empty($isHistoricalSnapshot))
+<div class="toolbar"><strong>Historical billing snapshot</strong> — {{ $historicalBilling->invoice_number ?: 'Draft #'.$historicalBilling->id }}. Saved calculation values are shown; current client settings are not used.</div>
+@endif
+<div class="toolbar"><a href="{{ !empty($isHistoricalSnapshot) ? route('billing.historical-excel-export', $historicalBilling) : route('billing.excel-export', array_merge(['period' => $period->id], request()->query())) }}">Export Simple Billing to Excel</a></div>
 @foreach($areas as $area)
     @php
         $company = $companies->get($area['company_id'] ?? null);

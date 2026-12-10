@@ -47,6 +47,7 @@ Route::group(['middleware' => ['auth']], function () {
     });
 
     Route::resource('clients', ClientController::class);
+    Route::put('/clients/{client}/contract-cost-settings', [ClientController::class, 'saveContractCostSettings'])->name('clients.contract-cost-settings.update');
 
     // Client-owned branch operating schedules and closure calendar (temporary access for authenticated users).
     Route::prefix('clients/{client}/branch-calendar')->name('clients.branch-calendar.')->group(function () {
@@ -582,6 +583,12 @@ Route::group(['middleware' => ['auth']], function () {
 
     Route::get('/billing/{billing}/print', [\App\Http\Controllers\BillingController::class, 'print'])
         ->name('billing.print');
+
+    Route::get('/billing/{billing}/excel-preview', [\App\Http\Controllers\BillingExcelPreviewController::class, 'showHistorical'])
+        ->name('billing.historical-excel-preview');
+
+    Route::get('/billing/{billing}/excel-export', [\App\Http\Controllers\BillingExcelPreviewController::class, 'exportHistorical'])
+        ->name('billing.historical-excel-export');
 
     Route::get('/billing/periods/{period}/excel-preview', [
         \App\Http\Controllers\BillingExcelPreviewController::class, 'show'
