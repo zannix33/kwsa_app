@@ -60,7 +60,7 @@
                             <option value="NCR" selected>NCR</option>
                             <option value="Provincial">Provincial</option>
                         </select>
-                        <small class="form-text text-muted">Client-defined classification for event pay rates. This is independent of the geographical region selected below.</small>
+                        <small class="form-text text-muted">Controls regular billing classification and event rate type. NCR uses the NCR wage rate; Provincial uses the selected geographical region's effective wage rate.</small>
                     </div>
 
                     <div class="form-group">
@@ -75,9 +75,7 @@
                         </select>
 
                         <small class="form-text text-muted">
-                            Select the region where this area is located.
-                            Its applicable pay rate will be based on the
-                            region and the payroll work date.
+                            Required for Provincial areas. Select the geographical region where the area is located; its effective-dated wage rate will be used. NCR areas use the NCR wage rate.
                         </small>
                     </div>
 

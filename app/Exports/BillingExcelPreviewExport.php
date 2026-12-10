@@ -22,7 +22,7 @@ class BillingExcelPreviewExport
     private const TEMPLATE_GUARD_ROWS = 17; // rows 14 through 30 in the supplied workbook
     private const TOTAL_ROW = 31;
 
-    public function __construct(private readonly array $viewData)
+    public function __construct(private readonly array $viewData, private readonly bool $provincialWorksheets = false)
     {
     }
 
@@ -66,13 +66,43 @@ class BillingExcelPreviewExport
                 }
 
                 $company = $companies->get($companyId);
-                $this->populateSheet($sheet, $area, $branches, $guards, $company);
-
                 $companyLabel = data_get($company, 'name');
                 $baseTitle = trim((string) ($area['area_name'] ?? ('Area ' . $sheetIndex)));
                 if ($companyLabel) {
                     $baseTitle .= ' - ' . $companyLabel;
                 }
+
+                if ($this->provincialWorksheets) {
+                    $categories = [
+                        'Branch Guards' => 'branch',
+                        'Area Supervisors' => 'Area Supervisor',
+                        'Security Officers' => 'Security Officer',
+                        'Roving Guards' => 'Roving Guard',
+                        'Billing Summary' => 'all',
+                    ];
+
+                    foreach ($categories as $categoryLabel => $category) {
+                        $categoryGuards = $category === 'all'
+                            ? $guards
+                            : array_values(array_filter($guards, function ($item) use ($category) {
+                                $position = trim((string) ($item['guard']['position_name'] ?? ''));
+                                return $category === 'branch'
+                                    ? !in_array($position, ['Area Supervisor', 'Security Officer', 'Roving Guard'], true)
+                                    : $position === $category;
+                            }));
+
+                        if ($categoryLabel !== 'Branch Guards') {
+                            $sheet = clone $templateSheet;
+                            $spreadsheet->addSheet($sheet);
+                        }
+                        $this->populateSheet($sheet, $area, $branches, $categoryGuards, $company);
+                        $this->assignSheetTitle($sheet, $baseTitle . ' - ' . $categoryLabel, $sheetNames);
+                        $sheetIndex++;
+                    }
+                    continue;
+                }
+
+                $this->populateSheet($sheet, $area, $branches, $guards, $company);
                 $baseTitle = preg_replace('/[\\\\\/\?\*\[\]:]/', '-', $baseTitle) ?: 'Billing';
                 $baseTitle = mb_substr($baseTitle, 0, 31);
                 $title = $baseTitle;
@@ -99,6 +129,20 @@ class BillingExcelPreviewExport
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Cache-Control' => 'max-age=0, no-cache, no-store, must-revalidate',
         ]);
+    }
+
+    private function assignSheetTitle(Worksheet $sheet, string $baseTitle, array &$sheetNames): void
+    {
+        $baseTitle = preg_replace('/[\\\\\/\?\*\[\]:]/', '-', $baseTitle) ?: 'Billing';
+        $baseTitle = mb_substr($baseTitle, 0, 31);
+        $title = $baseTitle;
+        $suffix = 2;
+        while (isset($sheetNames[$title])) {
+            $ending = '-' . $suffix++;
+            $title = mb_substr($baseTitle, 0, 31 - mb_strlen($ending)) . $ending;
+        }
+        $sheetNames[$title] = true;
+        $sheet->setTitle($title);
     }
 
     private function populateSheet(Worksheet $sheet, array $area, Collection $branches, array $guards, mixed $company): void
