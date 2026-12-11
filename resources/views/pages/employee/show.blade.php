@@ -398,7 +398,7 @@
 
                 </div>
 
-                @if(auth()->user()->department_type === 'Admin' && $employee->department_type === 'Operations')
+                @if(auth()->user()->department_type === 'Admin')
                     <div class="card shadow-sm mb-4">
                         <div class="card-header bg-info text-white"><strong>Medical Examination Records</strong></div>
                         <div class="card-body">
@@ -410,7 +410,7 @@
                                 ];
                                 $medicalHistory = $employee->medicalExaminations()->get()->groupBy('test_type');
                             @endphp
-                            <div class="alert alert-info small">Medical records and uploaded certificates are restricted to Admin/HR users. Only Operations employees are included in medical monitoring. Each new entry is retained in the employee's history.</div>
+                            <div class="alert alert-info small">Medical records and uploaded certificates are restricted to Admin/HR users. All employee departments are included in medical monitoring. Each new entry is retained in the employee's history.</div>
                             @foreach($medicalTypes as $type => $label)
                                 <div class="border rounded p-3 mb-3">
                                     <h5>{{ $label }}</h5>
