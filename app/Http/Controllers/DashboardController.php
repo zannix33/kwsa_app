@@ -74,7 +74,8 @@ class DashboardController extends Controller
     private function medicalRecords($type)
     {
         $today = Carbon::today();
-        $employees = User::whereIn('employment_status', ['Employed', 'Temporary'])
+        $employees = User::where('department_type', 'Operations')
+            ->whereIn('employment_status', ['Employed', 'Temporary'])
             ->with(['medicalExaminations' => function ($query) use ($type) {
                 $query->where('test_type', $type)->orderByDesc('created_at');
             }])
