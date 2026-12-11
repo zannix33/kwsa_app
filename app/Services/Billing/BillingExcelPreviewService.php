@@ -81,18 +81,27 @@ class BillingExcelPreviewService
                 }
 
                 foreach ($branch['guards'] as &$guard) {
+                    $isSimpleBilling = ($area['billing_style'] ?? 'contract_based') === 'simple';
                     $daily = (float) $guard['billing_daily_rate'];
                     $monthly = (float) $guard['contract_cost']['contract_cost_excluding_retirement'];
                     $retirement = (float) $guard['contract_cost']['retirement_contribution'];
                     $isContractedPost = (bool) ($guard['is_contracted_post'] ?? false);
-                    $halfMonth = $isContractedPost ? $monthly / 2 : 0.0;
+                    // Simple Style is day-based: bill every attended day at the
+                    // effective regional PayRate for that date, not a monthly contract.
+                    $simpleBasicPay = $isSimpleBilling
+                        ? collect($guard['days'] ?? [])->filter(fn ($day) => !empty($day['attended']))
+                            ->sum(fn ($day) => (float) ($day['daily_rate'] ?? $daily))
+                        : 0.0;
+                    $halfMonth = $isSimpleBilling
+                        ? round($simpleBasicPay, 2)
+                        : ($isContractedPost ? $monthly / 2 : 0.0);
                     $isAdditionalPost = (bool) ($guard['is_additional_post'] ?? false);
                     // Only days beyond the 15-day contracted allowance are billed as additional post.
                     // The extra-post row must never receive its full attendance count.
                     $additionalPostDays = $isAdditionalPost
                         ? min((float) ($guard['attended_days'] ?? 0), max(0, $totalAttendedDays - 15))
                         : 0.0;
-                    $additionalPostDailyRate = $monthly * 12 / 365; // workbook's additional-post daily rate
+                    $additionalPostDailyRate = $isSimpleBilling ? $daily : $monthly * 12 / 365; // Simple Style uses regional PayRate
                     $applyOvertimePremium = (bool) ($area['apply_overtime_rate'] ?? true);
                     $applyNightDiffPremium = (bool) ($area['apply_night_diff_rate'] ?? true);
                     $regularOtMultiplier = $applyOvertimePremium ? 1.25 : 1.0;
@@ -120,18 +129,19 @@ class BillingExcelPreviewService
                     }
                     $specialHolidayPremium = round($specialHolidayPremium, 2);
                     // Simple Style settings are client-specific; Contract-Based keeps its original rules.
-                    $isSimpleBilling = ($area['billing_style'] ?? 'contract_based') === 'simple';
                     $isCebuanaBilling = ($area['billing_style'] ?? 'contract_based') === 'cebuana';
                     $includeRetirement = !$isSimpleBilling || (bool) ($area['include_retirement_contribution'] ?? true);
                     $agencyFeeRate = max(0, min(100, (float) ($area['agency_fee_percentage'] ?? 20))) / 100;
                     // Deductions follow the applicable post basis: retirement is included only when enabled.
-                    $deductionHourly = ($monthly + (($isContractedPost && $includeRetirement) ? $retirement : 0.0) + $monthly * .20) * 12 / 365 / 8;
+                    $deductionHourly = $isSimpleBilling
+                        ? ($daily / 8)
+                        : ($monthly + (($isContractedPost && $includeRetirement) ? $retirement : 0.0) + $monthly * .20) * 12 / 365 / 8;
                     $deductionHours = (float) $guard['late_hours'] + (float) $guard['undertime_hours'];
                     $deductions = $deductionHours * $deductionHourly;
                     // Additional posts are billed at the daily additional-post rate
                     // for the guard's attended days in this 15-day payroll period.
                     $penaltyHours = 0.0;
-                    $additionalPostAmount = $additionalPostDays * $additionalPostDailyRate;
+                    $additionalPostAmount = $isSimpleBilling ? 0.0 : $additionalPostDays * $additionalPostDailyRate;
                     $allowances = $isSimpleBilling ? (float) ($guard['billing_allowance_total'] ?? 0) : 0.0;
                     $beforeFee = $halfMonth + $additionalPostAmount + $regularOt + $specialOt + $holidayOt
                         + $regularNd + $specialNd + $holidayNd + $specialHolidayPremium + $allowances - $deductions;
@@ -139,7 +149,17 @@ class BillingExcelPreviewService
                         $beforeFee = round($beforeFee, 2);
                     }
                     $cost = $guard['contract_cost'];
-                    $benefitComponents = [
+                    $benefitComponents = $isSimpleBilling ? [
+                        'average_pay_month' => round($simpleBasicPay, 2),
+                        'thirteenth_month_pay' => 0.0,
+                        'five_day_incentive' => 0.0,
+                        'uniform_allowance' => 0.0,
+                        'sss_premium' => 0.0,
+                        'philhealth' => 0.0,
+                        'pagibig' => 0.0,
+                        'ecc_contribution' => 0.0,
+                        'retirement_contribution' => 0.0,
+                    ] : [
                         'average_pay_month' => $isContractedPost ? round((float) $cost['average_pay_month'] / 2, 2) : 0.0,
                         'thirteenth_month_pay' => $isContractedPost ? round((float) $cost['thirteenth_month_pay'] / 2, 2) : 0.0,
                         'five_day_incentive' => $isContractedPost ? round((float) $cost['five_day_incentive'] / 2, 2) : 0.0,
@@ -159,7 +179,7 @@ class BillingExcelPreviewService
                             + round($regularNd, 2) + round($specialNd, 2) + round($holidayNd, 2)
                             + round($specialHolidayPremium, 2) + round($allowances, 2) - round($deductions, 2);
                         $benefitComponents['average_pay_month'] = round(
-                            $benefitComponents['average_pay_month'] + round($beforeFee - $lineSubtotal, 2),
+                            $simpleBasicPay + round($beforeFee - $lineSubtotal, 2),
                             2
                         );
                     }
@@ -169,7 +189,7 @@ class BillingExcelPreviewService
                     }
                     // Simple Style Billing intentionally excludes EWT for now.
                     $ewt = $isSimpleBilling ? 0.0 : $fee * .02;
-                    $retirementHalf = ($isContractedPost && $includeRetirement) ? $retirement / 2 : 0.0;
+                    $retirementHalf = (!$isSimpleBilling && $isContractedPost && $includeRetirement) ? $retirement / 2 : 0.0;
                     $gross = $beforeFee + $fee - $ewt + $retirementHalf;
                     $penaltyAmount = $penaltyHours * 200;
                     $cebuanaAgencyFeeDeduction = $isCebuanaBilling ? round($fee * 0.05, 2) : 0.0;
@@ -195,6 +215,8 @@ class BillingExcelPreviewService
                         'is_additional_post' => $isAdditionalPost,
                         'retirement_rank' => $guard['retirement_rank'] ?? null,
                         'half_month_rate' => round($halfMonth, 2),
+                        'simple_basic_days' => $isSimpleBilling ? (float) ($guard['attended_days'] ?? 0) : 0.0,
+                        'simple_basic_pay' => $isSimpleBilling ? round($simpleBasicPay, 2) : 0.0,
                         'benefit_components' => $benefitComponents,
                         'allowances' => round($allowances, 2),
                         'allowance_items' => $isSimpleBilling ? ($guard['billing_allowances'] ?? []) : [],

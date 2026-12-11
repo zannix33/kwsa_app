@@ -241,7 +241,7 @@ class BillingGenerationService
                     $isSimpleBilling = ($v['billing_style'] ?? 'contract_based') === 'simple';
                     $benefits = $v['benefit_components'] ?? [];
                     $items = $isSimpleBilling ? [
-                        ['BASIC_PAY', 'Basic pay / average monthly pay (half month)', 'amount', 1, $benefits['average_pay_month'] ?? 0],
+                        ['BASIC_PAY', 'Basic pay (attended days × regional PayRate)', 'days', (float) ($v['simple_basic_days'] ?? $guard['attended_days'] ?? 0), $benefits['average_pay_month'] ?? 0],
                         ['THIRTEENTH_MONTH', '13th month pay provision', 'amount', 1, $benefits['thirteenth_month_pay'] ?? 0],
                         ['FIVE_DAY_INCENTIVE', 'Five-day incentive provision', 'amount', 1, $benefits['five_day_incentive'] ?? 0],
                         ['UNIFORM_ALLOWANCE', 'Uniform allowance', 'amount', 1, $benefits['uniform_allowance'] ?? 0],

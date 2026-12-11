@@ -33,7 +33,7 @@
         <table class="billing">
             <thead><tr>
                 <th>Branch</th><th>Guard</th><th>Days</th><th>Daily Rate</th>
-                <th>Basic / Monthly Pay</th><th>13th Month</th><th>5-Day Incentive</th><th>Uniform</th>
+                <th>Basic Pay (Days × PayRate)</th><th>13th Month</th><th>5-Day Incentive</th><th>Uniform</th>
                 <th>SSS</th><th>PhilHealth</th><th>HDMF</th><th>ECC</th><th>Retirement</th>
                 <th>Additional Post</th><th>Regular OT</th><th>Sunday / Special OT</th><th>Legal Holiday OT</th><th>Regular ND</th><th>Sunday / Special ND</th><th>Holiday ND</th>
                 <th>Special Holiday Premium</th><th>Late / Undertime</th><th>Allowances</th><th>Subtotal</th><th>Agency Fee</th><th>Gross Billing</th><th>Penalties</th><th>Net Payable</th>

@@ -48,7 +48,7 @@ class SimpleBillingExcelExport
             $sheet->getStyle('H2')->getNumberFormat()->setFormatCode('0.00%');
             $sheet->setCellValue('G3', 'Retirement'); $sheet->setCellValue('H3', !empty($area['include_retirement_contribution']) ? 'Included' : 'Excluded');
 
-            $headers = ['Branch','Guard','Attended Days','Daily Rate','Basic / Monthly Pay','13th Month','5-Day Incentive','Uniform Allowance','SSS','PhilHealth','HDMF','ECC','Retirement','Additional Post','Regular OT','Sunday / Special OT','Legal Holiday OT','Regular ND','Sunday / Special ND','Holiday ND','Special Holiday Premium','Late / Undertime','Allowances','Subtotal','Agency Fee','Gross Billing','Penalties','Net Payable'];
+            $headers = ['Branch','Guard','Attended Days','Daily Rate','Basic Pay (Days × PayRate)','13th Month','5-Day Incentive','Uniform Allowance','SSS','PhilHealth','HDMF','ECC','Retirement','Additional Post','Regular OT','Sunday / Special OT','Legal Holiday OT','Regular ND','Sunday / Special ND','Holiday ND','Special Holiday Premium','Late / Undertime','Allowances','Subtotal','Agency Fee','Gross Billing','Penalties','Net Payable'];
             $headerRow = 5;
             foreach ($headers as $column => $header) {
                 $sheet->setCellValue(Coordinate::stringFromColumnIndex($column + 1) . $headerRow, $header);
