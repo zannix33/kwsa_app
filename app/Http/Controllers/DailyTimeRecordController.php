@@ -215,6 +215,21 @@ class DailyTimeRecordController extends Controller
                     ->where('payroll_id', $payroll->id)->orderBy('work_date')->get();
 
                 $result = $calculator->calculate($payroll->user, $dtrs);
+                $payroll->forceFill([
+                    'calculation_snapshot' => [
+                        'snapshot_version' => 1,
+                        'generated_at' => now()->toIso8601String(),
+                        'reprocessed_at' => now()->toIso8601String(),
+                        'special_holiday_policy_by_rate' => array_map(function ($row) {
+                            return [
+                                'client_id' => $row['client_id'] ?? null,
+                                'apply_special_holiday_premium' => (bool) ($row['apply_special_holiday_premium'] ?? true),
+                                'pay_rate_id' => $row['pay_rate_id'] ?? null,
+                                'daily_rate' => $row['daily_rate'] ?? null,
+                            ];
+                        }, $result['rate_breakdown'] ?? []),
+                    ],
+                ])->save();
 
                 $attendanceCodes = [
                     'BASIC','OT','SOT','REGHOLIDAYOT','ND','REGHOLIDAY',
@@ -231,7 +246,7 @@ class DailyTimeRecordController extends Controller
                     if ($b['regular_holiday_overtime_pay'] > 0) PayrollItemService::earning($payroll,'REGHOLIDAYOT','Regular Holiday Overtime ('.$label.')',$b['regular_holiday_overtime_pay'],$b['regular_holiday_overtime_hours'],$b['regular_holiday_overtime_rate']);
                     if ($b['night_diff_pay'] > 0) PayrollItemService::earning($payroll,'ND','Night Differential ('.$label.')',$b['night_diff_pay'],$b['night_diff_hours'],$b['night_diff_rate']);
                     if ($b['holiday_pay'] > 0) PayrollItemService::earning($payroll,'REGHOLIDAY','Regular Holiday Pay ('.$label.')',$b['holiday_pay']);
-                    if ($b['sp_holiday_pay'] > 0) PayrollItemService::earning($payroll,'SPHOLIDAY','Special Holiday Pay ('.$label.')',$b['sp_holiday_pay']);
+                    if ($b['sp_holiday_pay'] > 0) PayrollItemService::earning($payroll,'SPHOLIDAY','Special Holiday Pay ('.$label.')',$b['sp_holiday_pay'],$b['special_holiday_hours'],$b['special_holiday_hours'] > 0 ? $b['sp_holiday_pay'] / $b['special_holiday_hours'] : 0);
                 }
 
                 PayrollItemService::deduction($payroll,'LATE','Late Deduction',$result['deductions']['late']);

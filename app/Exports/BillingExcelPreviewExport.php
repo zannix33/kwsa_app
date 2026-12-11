@@ -252,7 +252,10 @@ class BillingExcelPreviewExport
             $sheet->setCellValue("R{$row}", "=\$R\$13*Q{$row}");
             $sheet->setCellValue("S{$row}", (float) ($billing['deduction_hours'] ?? ((float) ($guard['late_hours'] ?? 0) + (float) ($guard['undertime_hours'] ?? 0))));
             $sheet->setCellValue("T{$row}", "=\$T\$13*S{$row}");
-            $sheet->setCellValue("U{$row}", "=D{$row}+F{$row}+H{$row}+J{$row}+L{$row}+N{$row}+P{$row}+R{$row}-T{$row}");
+            $sheet->setCellValue("U{$row}", "=D{$row}+F{$row}+H{$row}+J{$row}+L{$row}+N{$row}+P{$row}+R{$row}-T{$row}+" . (float) ($billing['special_holiday_premium'] ?? 0));
+            $premiumComment = $sheet->getComment("U{$row}");
+            $premiumComment->setAuthor('KWSA');
+            $premiumComment->getText()->createTextRun('Includes special holiday 30% premium: ₱' . number_format((float) ($billing['special_holiday_premium'] ?? 0), 2));
             $sheet->setCellValue("V{$row}", "=U{$row}*20%");
             $sheet->setCellValue("W{$row}", "=V{$row}*0.02");
             $sheet->setCellValue("X{$row}", "=\$X\$13*C{$row}");

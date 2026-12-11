@@ -36,7 +36,7 @@
                 <th>Basic / Monthly Pay</th><th>13th Month</th><th>5-Day Incentive</th><th>Uniform</th>
                 <th>SSS</th><th>PhilHealth</th><th>HDMF</th><th>ECC</th><th>Retirement</th>
                 <th>Additional Post</th><th>Regular OT</th><th>Sunday / Special OT</th><th>Legal Holiday OT</th><th>Regular ND</th><th>Sunday / Special ND</th><th>Holiday ND</th>
-                <th>Late / Undertime</th><th>Allowances</th><th>Subtotal</th><th>Agency Fee</th><th>Gross Billing</th><th>Penalties</th><th>Net Payable</th>
+                <th>Special Holiday Premium</th><th>Late / Undertime</th><th>Allowances</th><th>Subtotal</th><th>Agency Fee</th><th>Gross Billing</th><th>Penalties</th><th>Net Payable</th>
             </tr></thead>
             <tbody>
             @foreach($rows as $row)
@@ -55,12 +55,12 @@
                     <td class="num">{{ $money($b['sss_premium'] ?? 0) }}</td><td class="num">{{ $money($b['philhealth'] ?? 0) }}</td>
                     <td class="num">{{ $money($b['pagibig'] ?? 0) }}</td><td class="num">{{ $money($b['ecc_contribution'] ?? 0) }}</td>
                     <td class="num">{{ $money($b['retirement_contribution'] ?? 0) }}</td><td class="num">{{ $money($v['additional_post_amount'] ?? 0) }}</td>
-                    <td class="num">{{ $money($v['regular_ot'] ?? 0) }}</td><td class="num">{{ $money($v['special_ot'] ?? 0) }}</td><td class="num">{{ $money($v['holiday_ot'] ?? 0) }}</td><td class="num">{{ $money($v['regular_nd'] ?? 0) }}</td><td class="num">{{ $money($v['special_nd'] ?? 0) }}</td><td class="num">{{ $money($v['holiday_nd'] ?? 0) }}</td><td class="num">{{ $money($v['deductions'] ?? 0) }}</td>
+                    <td class="num">{{ $money($v['regular_ot'] ?? 0) }}</td><td class="num">{{ $money($v['special_ot'] ?? 0) }}</td><td class="num">{{ $money($v['holiday_ot'] ?? 0) }}</td><td class="num">{{ $money($v['regular_nd'] ?? 0) }}</td><td class="num">{{ $money($v['special_nd'] ?? 0) }}</td><td class="num">{{ $money($v['holiday_nd'] ?? 0) }}</td><td class="num">{{ $money($v['special_holiday_premium'] ?? 0) }}</td><td class="num">{{ $money($v['deductions'] ?? 0) }}</td>
                     <td class="num">{{ $money($v['allowances'] ?? 0) }}</td><td class="num">{{ $money($v['before_fee'] ?? 0) }}</td>
                     <td class="num">{{ $money($v['agency_fee'] ?? 0) }}</td><td class="num">{{ $money($v['gross'] ?? 0) }}</td><td class="num">{{ $money($v['penalty_amount'] ?? 0) }}</td><td class="num">{{ $money($v['net_payable'] ?? 0) }}</td>
                 </tr>
             @endforeach
-            <tr class="total"><td colspan="22">TOTAL</td><td class="num">{{ $money($totals['before_fee'] ?? 0) }}</td><td class="num">{{ $money($totals['agency_fee'] ?? 0) }}</td><td class="num">{{ $money($totals['gross'] ?? 0) }}</td><td class="num">{{ $money($totals['penalty_amount'] ?? 0) }}</td><td class="num">{{ $money($totals['net_payable'] ?? 0) }}</td></tr>
+            <tr class="total"><td colspan="23">TOTAL</td><td class="num">{{ $money($totals['before_fee'] ?? 0) }}</td><td class="num">{{ $money($totals['agency_fee'] ?? 0) }}</td><td class="num">{{ $money($totals['gross'] ?? 0) }}</td><td class="num">{{ $money($totals['penalty_amount'] ?? 0) }}</td><td class="num">{{ $money($totals['net_payable'] ?? 0) }}</td></tr>
             </tbody>
         </table>
         <table class="summary">

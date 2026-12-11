@@ -19,7 +19,12 @@ class Payroll extends Model
         'total_deductions',
         'net_pay',
 
-        'status'
+        'status',
+        'calculation_snapshot',
+    ];
+
+    protected $casts = [
+        'calculation_snapshot' => 'array',
     ];
 
     public function period()

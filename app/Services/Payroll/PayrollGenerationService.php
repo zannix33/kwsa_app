@@ -279,7 +279,23 @@ class PayrollGenerationService
                 'status' => 'Processed',
             ]);
 
-
+            // Preserve the exact client premium policy used for this payroll run.
+            // The generated payroll items remain the historical amounts; this snapshot
+            // documents the policy and supports audit/reprocessing visibility.
+            $payroll->forceFill([
+                'calculation_snapshot' => [
+                    'snapshot_version' => 1,
+                    'generated_at' => now()->toIso8601String(),
+                    'special_holiday_policy_by_rate' => array_map(function ($row) {
+                        return [
+                            'client_id' => $row['client_id'] ?? null,
+                            'apply_special_holiday_premium' => (bool) ($row['apply_special_holiday_premium'] ?? true),
+                            'pay_rate_id' => $row['pay_rate_id'] ?? null,
+                            'daily_rate' => $row['daily_rate'] ?? null,
+                        ];
+                    }, $result['rate_breakdown'] ?? []),
+                ],
+            ])->save();
 
             /*
             |--------------------------------------------------------------------------
@@ -369,7 +385,11 @@ class PayrollGenerationService
                         $payroll,
                         PayrollItemService::SPHOLIDAY,
                         'Special Holiday Pay (' . $rateLabel . ')',
-                        $breakdown['sp_holiday_pay']
+                        $breakdown['sp_holiday_pay'],
+                        $breakdown['special_holiday_hours'],
+                        $breakdown['special_holiday_hours'] > 0
+                            ? $breakdown['sp_holiday_pay'] / $breakdown['special_holiday_hours']
+                            : 0
                     );
                 }
             }

@@ -148,6 +148,7 @@ class BillingGenerationService
                         'include_retirement_contribution' => (bool) ($group['area']['include_retirement_contribution'] ?? true),
                         'apply_overtime_rate' => $group['area']['apply_overtime_rate'] ?? true,
                         'apply_night_diff_rate' => $group['area']['apply_night_diff_rate'] ?? true,
+                        'apply_special_holiday_premium' => $group['area']['apply_special_holiday_premium'] ?? true,
                         'premium_combination_method' => $group['area']['premium_combination_method'] ?? 'billing_formula',
                     ],
                     // Full per-guard source rows make future historical previews/exports

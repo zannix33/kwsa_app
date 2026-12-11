@@ -104,6 +104,21 @@ class BillingExcelPreviewService
                     $regularNd = $applyNightDiffPremium ? (float) $guard['regular_nd_hours'] * ($daily / 8 * $regularOtMultiplier * .10) : 0;
                     $specialNd = $applyNightDiffPremium ? (float) $guard['sunday_special_nd_hours'] * ($daily / 8 * $specialOtMultiplier * .10) : 0;
                     $holidayNd = $applyNightDiffPremium ? (float) $guard['legal_holiday_nd_hours'] * ($daily / 8 * $holidayOtMultiplier * .10) : 0;
+                    // Special-holiday daily premium is separate from Sunday/special OT.
+                    // When disabled, the contracted base rate remains intact; only the extra 30% is removed.
+                    // Event Billing is calculated in its own path and is intentionally excluded here.
+                    $applySpecialHolidayPremium = (bool) ($area['apply_special_holiday_premium'] ?? true);
+                    $specialHolidayPremium = 0.0;
+                    if ($applySpecialHolidayPremium) {
+                        foreach (($guard['days'] ?? []) as $holidayDay) {
+                            if (!empty($holidayDay['special_holiday']) && empty($holidayDay['is_holiday'])) {
+                                $holidayHours = min(8.0, (float) ($holidayDay['regular_hours'] ?? 0));
+                                $holidayDailyRate = (float) ($holidayDay['daily_rate'] ?? $daily);
+                                $specialHolidayPremium += $holidayHours * ($holidayDailyRate / 8) * 0.30;
+                            }
+                        }
+                    }
+                    $specialHolidayPremium = round($specialHolidayPremium, 2);
                     // Simple Style settings are client-specific; Contract-Based keeps its original rules.
                     $isSimpleBilling = ($area['billing_style'] ?? 'contract_based') === 'simple';
                     $isCebuanaBilling = ($area['billing_style'] ?? 'contract_based') === 'cebuana';
@@ -119,7 +134,7 @@ class BillingExcelPreviewService
                     $additionalPostAmount = $additionalPostDays * $additionalPostDailyRate;
                     $allowances = $isSimpleBilling ? (float) ($guard['billing_allowance_total'] ?? 0) : 0.0;
                     $beforeFee = $halfMonth + $additionalPostAmount + $regularOt + $specialOt + $holidayOt
-                        + $regularNd + $specialNd + $holidayNd + $allowances - $deductions;
+                        + $regularNd + $specialNd + $holidayNd + $specialHolidayPremium + $allowances - $deductions;
                     if ($isSimpleBilling) {
                         $beforeFee = round($beforeFee, 2);
                     }
@@ -142,7 +157,7 @@ class BillingExcelPreviewService
                             + round($additionalPostAmount, 2)
                             + round($regularOt, 2) + round($specialOt, 2) + round($holidayOt, 2)
                             + round($regularNd, 2) + round($specialNd, 2) + round($holidayNd, 2)
-                            + round($allowances, 2) - round($deductions, 2);
+                            + round($specialHolidayPremium, 2) + round($allowances, 2) - round($deductions, 2);
                         $benefitComponents['average_pay_month'] = round(
                             $benefitComponents['average_pay_month'] + round($beforeFee - $lineSubtotal, 2),
                             2
@@ -172,6 +187,7 @@ class BillingExcelPreviewService
                             'client_id' => $area['client_id'] ?? null,
                             'apply_overtime_rate' => $applyOvertimePremium,
                             'apply_night_diff_rate' => $applyNightDiffPremium,
+                            'apply_special_holiday_premium' => $applySpecialHolidayPremium,
                             'premium_combination_method' => $area['premium_combination_method'] ?? 'billing_formula',
                         ],
                         'guard_count' => $isContractedPost ? 1 : 0,
@@ -191,6 +207,7 @@ class BillingExcelPreviewService
                         'regular_nd' => round($regularNd, 2),
                         'special_nd' => round($specialNd, 2),
                         'holiday_nd' => round($holidayNd, 2),
+                        'special_holiday_premium' => $specialHolidayPremium,
                         'deduction_hours' => round($deductionHours, 2),
                         'deductions' => round($deductions, 2),
                         'before_fee' => round($beforeFee, 2),
@@ -343,7 +360,7 @@ class BillingExcelPreviewService
     {
         return array_fill_keys([
             'guard_count', 'half_month_rate', 'additional_post_amount', 'regular_ot',
-            'special_ot', 'holiday_ot', 'regular_nd', 'special_nd', 'holiday_nd',
+            'special_ot', 'holiday_ot', 'regular_nd', 'special_nd', 'holiday_nd', 'special_holiday_premium',
             'deduction_hours', 'deductions', 'before_fee', 'agency_fee', 'vat', 'ewt', 'cebuana_agency_fee_deduction', 'retirement_half',
             'gross', 'penalty_amount', 'net_payable',
         ], 0);

@@ -51,7 +51,7 @@ class BillingHistoricalSnapshotService
             $events[$id]['guards'][] = $entry['guard'];
         }
 
-        $totalKeys = ['guard_count', 'half_month_rate', 'additional_post_amount', 'regular_ot', 'special_ot', 'holiday_ot', 'regular_nd', 'special_nd', 'holiday_nd', 'deduction_hours', 'deductions', 'before_fee', 'agency_fee', 'ewt', 'cebuana_agency_fee_deduction', 'retirement_half', 'gross', 'penalty_hours', 'penalty_amount', 'net_payable'];
+        $totalKeys = ['guard_count', 'half_month_rate', 'additional_post_amount', 'regular_ot', 'special_ot', 'holiday_ot', 'regular_nd', 'special_nd', 'holiday_nd', 'special_holiday_premium', 'deduction_hours', 'deductions', 'before_fee', 'agency_fee', 'ewt', 'cebuana_agency_fee_deduction', 'retirement_half', 'gross', 'penalty_hours', 'penalty_amount', 'net_payable'];
         $areaTotals = array_fill_keys($totalKeys, 0.0);
         foreach ($branches as $branchData) {
             foreach ($branchData['guards'] as $guardData) {
@@ -81,6 +81,7 @@ class BillingHistoricalSnapshotService
             'include_retirement_contribution' => $snapshot['area_settings']['include_retirement_contribution'] ?? data_get($snapshot, 'billing_settings.include_retirement_contribution', true),
             'apply_overtime_rate' => $snapshot['area_settings']['apply_overtime_rate'] ?? data_get($snapshot, 'premium_policy.apply_overtime_rate', true),
             'apply_night_diff_rate' => $snapshot['area_settings']['apply_night_diff_rate'] ?? data_get($snapshot, 'premium_policy.apply_night_diff_rate', true),
+            'apply_special_holiday_premium' => $snapshot['area_settings']['apply_special_holiday_premium'] ?? data_get($snapshot, 'premium_policy.apply_special_holiday_premium', true),
             'premium_combination_method' => $snapshot['area_settings']['premium_combination_method'] ?? data_get($snapshot, 'premium_policy.premium_combination_method', 'billing_formula'),
             'branches' => array_values($branches),
             'events' => array_values($events),

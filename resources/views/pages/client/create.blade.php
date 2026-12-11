@@ -132,6 +132,14 @@
                             <option value="0" {{ old('apply_night_diff_rate', '1') == '0' ? 'selected' : '' }}>Disabled — no additional ND premium</option>
                         </select>
                     </div>
+                    <div class="form-group">
+                        <label for="apply_special_holiday_premium">Apply Special Holiday Pay (30%)</label>
+                        <select class="form-control" id="apply_special_holiday_premium" name="apply_special_holiday_premium" required>
+                            <option value="1" {{ old('apply_special_holiday_premium', '1') == '1' ? 'selected' : '' }}>Enabled — include 30% premium, including Sunday special holidays</option>
+                            <option value="0" {{ old('apply_special_holiday_premium', '1') == '0' ? 'selected' : '' }}>Disabled — pay normal rate only</option>
+                        </select>
+                        <small class="form-text text-muted">Applies to payroll and regular client billing. Normal daily pay remains payable when disabled.</small>
+                    </div>
                     <input type="hidden" name="premium_combination_method" value="billing_formula">
                             <div class="text-right">
                                 <a href="{{ route('clients.index') }}" class="btn btn-secondary">

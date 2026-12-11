@@ -34,7 +34,7 @@ class BillingGuardDetailService
             ->whereNull('company_event_id')
             ->whereIn('payroll_id', $payrollIds)
             ->whereBetween('work_date', [$period->date_from, $period->date_to])
-            ->with(['user.position', 'area.region', 'branch.area.region', 'branch.company', 'company'])
+            ->with(['user.position', 'area.region', 'area.client', 'branch.area.region', 'branch.area.client', 'branch.company', 'company'])
             ->orderBy('area_id')
             ->orderBy('branch_id')
             ->orderBy('user_id')
@@ -108,6 +108,7 @@ class BillingGuardDetailService
                     'include_retirement_contribution' => $area->client ? (bool) $area->client->include_retirement_contribution : true,
                     'apply_overtime_rate' => $area->client ? (bool) $area->client->apply_overtime_rate : true,
                     'apply_night_diff_rate' => $area->client ? (bool) $area->client->apply_night_diff_rate : true,
+                    'apply_special_holiday_premium' => $area->client ? (bool) ($area->client->apply_special_holiday_premium ?? true) : true,
                     'premium_combination_method' => $area->client->premium_combination_method ?? 'billing_formula',
                     'region_id' => $area->region_id,
                     'region_type' => $area->region_type ?: 'NCR',

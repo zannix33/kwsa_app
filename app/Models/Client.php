@@ -12,7 +12,7 @@ class Client extends Model
     protected $fillable = [
         'name', 'active', 'category', 'age_limit',
         'billing_style', 'agency_fee_percentage', 'include_retirement_contribution',
-        'apply_overtime_rate', 'apply_night_diff_rate',
+        'apply_overtime_rate', 'apply_night_diff_rate', 'apply_special_holiday_premium',
         'premium_combination_method', 'contract_cost_config_enabled',
         'ncr_sss_premium', 'ncr_ecc_contribution', 'ncr_philhealth_rate', 'ncr_pagibig_fund', 'ncr_uniform_allowance',
         'provincial_sss_premium', 'provincial_ecc_contribution', 'provincial_philhealth_rate', 'provincial_pagibig_fund', 'provincial_uniform_allowance',
@@ -21,6 +21,7 @@ class Client extends Model
     protected $casts = [
         'apply_overtime_rate' => 'boolean',
         'apply_night_diff_rate' => 'boolean',
+        'apply_special_holiday_premium' => 'boolean',
         'agency_fee_percentage' => 'decimal:2',
         'include_retirement_contribution' => 'boolean',
         'contract_cost_config_enabled' => 'boolean',

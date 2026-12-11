@@ -97,6 +97,7 @@ class PayrollCalculationService
             $client = $area->client;
             $applyOvertimePremium = $client ? (bool) $client->apply_overtime_rate : true;
             $applyNightDiffPremium = $client ? (bool) $client->apply_night_diff_rate : true;
+            $applySpecialHolidayPremium = $client ? (bool) ($client->apply_special_holiday_premium ?? true) : true;
 
             $dailyRateTotal += $dailyRate;
             $hourlyRateTotal += $hourlyRate;
@@ -134,6 +135,9 @@ class PayrollCalculationService
              * A regular holiday takes precedence if both flags
              * are accidentally set on the same DTR.
              */
+            $specialHolidayHours = 0.0;
+            $specialHolidayAmount = 0.0;
+
             if ($dtr->is_holiday) {
                 $holidayHours = min(8, $dtrRegularHours);
 
@@ -146,7 +150,7 @@ class PayrollCalculationService
                 $specialHolidayHours = min(8, $dtrRegularHours);
 
                 $specialHolidayAmount =
-                    $specialHolidayHours * $hourlyRate * 1.30;
+                    $specialHolidayHours * $hourlyRate * ($applySpecialHolidayPremium ? 1.30 : 1.00);
 
                 $spHolidayPay += $specialHolidayAmount;
                 $dtrRegularHours -= $specialHolidayHours;
@@ -224,7 +228,7 @@ class PayrollCalculationService
              * Rate-specific breakdown.
              * Use the effective rate ID as the grouping key.
              */
-            $key = implode('|', [(string) $payRate->id, (string) ($area->client_id ?? 0), (int) $applyOvertimePremium, (int) $applyNightDiffPremium]);
+            $key = implode('|', [(string) $payRate->id, (string) ($area->client_id ?? 0), (int) $applyOvertimePremium, (int) $applyNightDiffPremium, (int) $applySpecialHolidayPremium]);
 
             if (!isset($rateBreakdown[$key])) {
                 $rateBreakdown[$key] = [
@@ -232,6 +236,7 @@ class PayrollCalculationService
                     'client_id' => $area->client_id,
                     'apply_overtime_rate' => $applyOvertimePremium,
                     'apply_night_diff_rate' => $applyNightDiffPremium,
+                    'apply_special_holiday_premium' => $applySpecialHolidayPremium,
                     'region_id' => $area->region_id,
                     'daily_rate' => $dailyRate,
                     'hourly_rate' => round($hourlyRate, 6),
@@ -251,6 +256,7 @@ class PayrollCalculationService
                     'regular_holiday_overtime_rate_total' => 0,
                     'night_diff_rate_total' => 0,
                     'holiday_pay' => 0,
+                    'special_holiday_hours' => 0,
                     'sp_holiday_pay' => 0,
                     'late_minutes' => 0,
                     'undertime_minutes' => 0,
@@ -283,6 +289,10 @@ class PayrollCalculationService
             $rateBreakdown[$key]['night_diff_rate_total'] += $dtrNightDiffPay;
             $rateBreakdown[$key]['holiday_pay'] +=
                 $dtr->is_holiday ? $holidayAmount : 0;
+            $rateBreakdown[$key]['special_holiday_hours'] +=
+                (!$dtr->is_holiday && $dtr->special_holiday)
+                    ? $specialHolidayHours
+                    : 0;
             $rateBreakdown[$key]['sp_holiday_pay'] +=
                 (!$dtr->is_holiday && $dtr->special_holiday)
                     ? $specialHolidayAmount

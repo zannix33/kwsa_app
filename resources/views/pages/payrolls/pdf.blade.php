@@ -127,6 +127,10 @@
 
         <th>Description</th>
 
+        <th width="75">Hours</th>
+
+        <th width="90">Rate</th>
+
         <th width="120">
             Amount
         </th>
@@ -147,6 +151,22 @@
 
             <td>
                 {{ $item->description }}
+            </td>
+
+            <td class="text-right">
+                @if(in_array($item->code, ['BASIC','OT','SOT','ND','REGHOLIDAY','SPHOLIDAY','HOLIDAY','REGHOLIDAYOT']))
+                    {{ number_format((float) $item->quantity, 2) }}
+                @else
+                    —
+                @endif
+            </td>
+
+            <td class="text-right">
+                @if(in_array($item->code, ['BASIC','OT','SOT','ND','REGHOLIDAY','SPHOLIDAY','HOLIDAY','REGHOLIDAYOT']) && (float) $item->rate > 0)
+                    {{ number_format((float) $item->rate, 2) }}
+                @else
+                    —
+                @endif
             </td>
 
             <td class="text-right">
