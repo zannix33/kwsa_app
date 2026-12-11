@@ -318,7 +318,7 @@ class EmployeeController extends Controller
             'bloodtype' => 'nullable|string|max:10',
 
             'lesp_num' => 'nullable|string|max:255',
-            'lesp_issued' => 'nullable|string|max:255',
+            'lesp_issued' => 'nullable|date',
             'lesp_expiry' => 'nullable|date',
 
             'date_hired' => 'nullable|date',

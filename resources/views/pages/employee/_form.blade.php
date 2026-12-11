@@ -165,6 +165,53 @@
             </div>
         </div>
 
+        {{-- PHYSICAL INFORMATION --}}
+        <div class="card mb-3">
+            <div class="card-header bg-info text-white">
+                Physical Information
+            </div>
+            <div class="card-body">
+                <div class="form-row">
+                    <div class="form-group col-md-4">
+                        <label for="bloodtype">Blood Type</label>
+                        <input type="text"
+                               id="bloodtype"
+                               name="bloodtype"
+                               class="form-control @error('bloodtype') is-invalid @enderror"
+                               value="{{ old('bloodtype', $employee->bloodtype ?? '') }}"
+                               placeholder="e.g. O+">
+                        @error('bloodtype')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div class="form-group col-md-4">
+                        <label for="height">Height</label>
+                        <input type="text"
+                               id="height"
+                               name="height"
+                               class="form-control @error('height') is-invalid @enderror"
+                               value="{{ old('height', $employee->height ?? '') }}"
+                               placeholder="e.g. 170 cm">
+                        @error('height')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div class="form-group col-md-4">
+                        <label for="weight">Weight</label>
+                        <input type="text"
+                               id="weight"
+                               name="weight"
+                               class="form-control @error('weight') is-invalid @enderror"
+                               value="{{ old('weight', $employee->weight ?? '') }}"
+                               placeholder="e.g. 65 kg">
+                        @error('weight')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+            </div>
+        </div>
+
         {{-- ADDRESS --}}
         <div class="card mb-3">
 
@@ -318,7 +365,7 @@
                         <input type="date"
                                name="lesp_issued"
                                class="form-control"
-                               value="{{ old('lesp_issued', optional($employee)->lesp_issued) }}">
+                               value="{{ old('lesp_issued', optional(optional($employee)->lesp_issued)->format('Y-m-d')) }}">
                     </div>
 
                     <div class="form-group col-md-3">
@@ -327,7 +374,7 @@
                         <input type="date"
                                name="lesp_expiry"
                                class="form-control"
-                               value="{{ old('lesp_expiry', optional($employee)->lesp_expiry) }}">
+                               value="{{ old('lesp_expiry', optional(optional($employee)->lesp_expiry)->format('Y-m-d')) }}">
                     </div>
 
                 </div>
@@ -574,27 +621,8 @@
         updateName();
 
 
-        function toggleLesp() {
-
-            let type = document.getElementById('department_type').value;
-
-            let lesp = document.getElementById('lesp-section');
-
-            if (type === 'Admin') {
-
-            lesp.style.display = 'none';
-
-        } else {
-
-            lesp.style.display = '';
-
-        }
-        }
-
-            document.getElementById('department_type')
-            .addEventListener('change', toggleLesp);
-
-            toggleLesp();
+        // Keep LESP fields visible for every department so existing records can be
+        // reviewed and corrected even when an employee is classified as Admin.
 
 
     </script>
