@@ -35,6 +35,7 @@ Route::get('/home', 'HomeController@index')->name('home');
 Route::group(['middleware' => ['auth']], function () {
 
     Route::get('/', 'DashboardController@index')->name('home');
+    Route::get('/dashboard/lesp-expiry', [\App\Http\Controllers\DashboardController::class, 'lespExpiry'])->name('dashboard.lesp-expiry');
 
 
     //Route::get('/', function () {
