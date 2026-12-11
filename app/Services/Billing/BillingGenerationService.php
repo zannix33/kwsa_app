@@ -262,6 +262,7 @@ class BillingGenerationService
                         ['LATE_UNDERTIME', 'Late / undertime deduction', 'amount', 1, -$v['deductions']],
                         ['AGENCY_FEE', 'Agency fee ('.number_format((float) ($v['agency_fee_percentage'] ?? 20), 2).'%)', 'amount', 1, $v['agency_fee']],
                         ['EWT', 'Expanded withholding tax (2% of agency fee)', 'amount', 1, -$v['ewt']],
+                        ['CEBUANA_AGENCY_FEE_DEDUCTION', 'Cebuana deduction (5% of agency fee)', 'amount', 1, -($v['cebuana_agency_fee_deduction'] ?? 0)],
                         ['RETIREMENT_FUND', 'Retirement fund (half month)', 'amount', 1, $v['retirement_half']],
                         ['PENALTY', 'Penalty', 'amount', 1, -$v['penalty_amount']],
                     ]);

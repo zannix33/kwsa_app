@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exports\BillingExcelPreviewExport;
+use App\Exports\CebuanaBillingExcelExport;
 use App\Exports\SimpleBillingExcelExport;
 use App\Models\Company;
 use App\Models\Billing;
@@ -19,12 +20,14 @@ class BillingExcelPreviewController extends Controller
         $viewData['isExcelExport'] = false;
         $isSimple = collect($viewData['areas'])->isNotEmpty()
             && collect($viewData['areas'])->every(fn ($area) => ($area['billing_style'] ?? 'contract_based') === 'simple');
+        $isCebuana = collect($viewData['areas'])->isNotEmpty()
+            && collect($viewData['areas'])->every(fn ($area) => ($area['billing_style'] ?? 'contract_based') === 'cebuana');
 
         $isProvincial = !$isSimple && collect($viewData['areas'])->isNotEmpty()
             && collect($viewData['areas'])->every(fn ($area) => strtoupper($area['region_type'] ?? 'NCR') === 'PROVINCIAL');
 
         return view(
-            $isSimple ? 'pages.billing.simple-excel-preview' : ($isProvincial ? 'pages.billing.provincial-excel-preview' : 'pages.billing.excel-preview'),
+            $isSimple ? 'pages.billing.simple-excel-preview' : ($isCebuana ? 'pages.billing.cebuana-excel-preview' : ($isProvincial ? 'pages.billing.provincial-excel-preview' : 'pages.billing.excel-preview')),
             $viewData
         );
     }
@@ -36,12 +39,18 @@ class BillingExcelPreviewController extends Controller
 
         $isSimple = collect($viewData['areas'])->isNotEmpty()
             && collect($viewData['areas'])->every(fn ($area) => ($area['billing_style'] ?? 'contract_based') === 'simple');
+        $isCebuana = collect($viewData['areas'])->isNotEmpty()
+            && collect($viewData['areas'])->every(fn ($area) => ($area['billing_style'] ?? 'contract_based') === 'cebuana');
         $periodName = $viewData['data']['name'] ?? ('period-' . $period->id);
         $safePeriodName = preg_replace('/[^A-Za-z0-9_-]+/', '-', $periodName);
         $filename = 'Kingwizard-Billing-' . trim($safePeriodName, '-') . '.xlsx';
 
         $isProvincial = !$isSimple && collect($viewData['areas'])->isNotEmpty()
             && collect($viewData['areas'])->every(fn ($area) => strtoupper($area['region_type'] ?? 'NCR') === 'PROVINCIAL');
+
+        if ($isCebuana) {
+            return (new CebuanaBillingExcelExport($viewData))->download(str_replace('Kingwizard-Billing-', 'Kingwizard-Cebuana-Billing-', $filename));
+        }
 
         if ($isSimple) {
             return (new SimpleBillingExcelExport($viewData))->download(str_replace('Kingwizard-Billing-', 'Kingwizard-Simple-Billing-', $filename));
@@ -58,11 +67,12 @@ class BillingExcelPreviewController extends Controller
         $viewData = $snapshots->build($billing);
         $viewData['isExcelExport'] = false;
         $isSimple = ($viewData['areas'][0]['billing_style'] ?? 'contract_based') === 'simple';
+        $isCebuana = ($viewData['areas'][0]['billing_style'] ?? 'contract_based') === 'cebuana';
         $isProvincial = !$isSimple && strtoupper($viewData['areas'][0]['region_type'] ?? 'NCR') === 'PROVINCIAL';
         $viewData['isHistoricalSnapshot'] = true;
 
         return view(
-            $isSimple ? 'pages.billing.simple-excel-preview' : ($isProvincial ? 'pages.billing.provincial-excel-preview' : 'pages.billing.excel-preview'),
+            $isSimple ? 'pages.billing.simple-excel-preview' : ($isCebuana ? 'pages.billing.cebuana-excel-preview' : ($isProvincial ? 'pages.billing.provincial-excel-preview' : 'pages.billing.excel-preview')),
             $viewData
         );
     }
@@ -76,6 +86,10 @@ class BillingExcelPreviewController extends Controller
         $filename = 'Kingwizard-Historical-Billing-' . trim($safePeriodName, '-') . '.xlsx';
         $style = $viewData['areas'][0]['billing_style'] ?? 'contract_based';
         $provincial = strtoupper($viewData['areas'][0]['region_type'] ?? 'NCR') === 'PROVINCIAL';
+
+        if ($style === 'cebuana') {
+            return (new CebuanaBillingExcelExport($viewData))->download(str_replace('Historical-Billing-', 'Historical-Cebuana-Billing-', $filename));
+        }
 
         if ($style === 'simple') {
             return (new SimpleBillingExcelExport($viewData))->download($filename);

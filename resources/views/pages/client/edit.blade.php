@@ -121,6 +121,7 @@
                         <select class="form-control" id="billing_style" name="billing_style" required>
                             <option value="contract_based" {{ old('billing_style', $client->billing_style ?? 'contract_based') == 'contract_based' ? 'selected' : '' }}>Contract-Based Billing</option>
                             <option value="simple" {{ old('billing_style', $client->billing_style ?? 'contract_based') == 'simple' ? 'selected' : '' }}>Simple Style Billing</option>
+                            <option value="cebuana" {{ old('billing_style', $client->billing_style ?? 'contract_based') == 'cebuana' ? 'selected' : '' }}>Cebuana Type Billing</option>
                         </select>
                         <small class="form-text text-muted">Company Events continue through the existing Contract-Based/Event Billing process and are not a selectable billing style.</small>
                     </div>

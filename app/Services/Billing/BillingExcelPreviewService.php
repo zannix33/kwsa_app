@@ -106,6 +106,7 @@ class BillingExcelPreviewService
                     $holidayNd = $applyNightDiffPremium ? (float) $guard['legal_holiday_nd_hours'] * ($daily / 8 * $holidayOtMultiplier * .10) : 0;
                     // Simple Style settings are client-specific; Contract-Based keeps its original rules.
                     $isSimpleBilling = ($area['billing_style'] ?? 'contract_based') === 'simple';
+                    $isCebuanaBilling = ($area['billing_style'] ?? 'contract_based') === 'cebuana';
                     $includeRetirement = !$isSimpleBilling || (bool) ($area['include_retirement_contribution'] ?? true);
                     $agencyFeeRate = max(0, min(100, (float) ($area['agency_fee_percentage'] ?? 20))) / 100;
                     // Deductions follow the applicable post basis: retirement is included only when enabled.
@@ -156,7 +157,8 @@ class BillingExcelPreviewService
                     $retirementHalf = ($isContractedPost && $includeRetirement) ? $retirement / 2 : 0.0;
                     $gross = $beforeFee + $fee - $ewt + $retirementHalf;
                     $penaltyAmount = $penaltyHours * 200;
-                    $net = $gross - $penaltyAmount;
+                    $cebuanaAgencyFeeDeduction = $isCebuanaBilling ? round($fee * 0.05, 2) : 0.0;
+                    $net = $gross - $penaltyAmount - $cebuanaAgencyFeeDeduction;
                     if ($isSimpleBilling) {
                         $gross = round($gross, 2);
                         $penaltyAmount = round($penaltyAmount, 2);
@@ -195,6 +197,7 @@ class BillingExcelPreviewService
                         'agency_fee' => round($fee, 2),
                         'vat' => 0.0,
                         'ewt' => round($ewt, 2),
+                        'cebuana_agency_fee_deduction' => $cebuanaAgencyFeeDeduction,
                         'retirement_half' => round($retirementHalf, 2),
                         'gross' => round($gross, 2),
                         'penalty_hours' => $penaltyHours,
@@ -263,6 +266,7 @@ class BillingExcelPreviewService
                         'before_fee' => round($baseAmount, 2),
                         'agency_fee' => round($agencyFee, 2),
                         'ewt' => round($ewt, 2),
+                        'cebuana_agency_fee_deduction' => $cebuanaAgencyFeeDeduction,
                         'retirement_half' => 0,
                         'net_payable' => round($net, 2),
                         'dtr_ids' => $eventGuard['dtr_ids'],
@@ -340,7 +344,7 @@ class BillingExcelPreviewService
         return array_fill_keys([
             'guard_count', 'half_month_rate', 'additional_post_amount', 'regular_ot',
             'special_ot', 'holiday_ot', 'regular_nd', 'special_nd', 'holiday_nd',
-            'deduction_hours', 'deductions', 'before_fee', 'agency_fee', 'vat', 'ewt', 'retirement_half',
+            'deduction_hours', 'deductions', 'before_fee', 'agency_fee', 'vat', 'ewt', 'cebuana_agency_fee_deduction', 'retirement_half',
             'gross', 'penalty_amount', 'net_payable',
         ], 0);
     }

@@ -1,12 +1,11 @@
 @extends('layout.master')
 
 @push('plugin-styles')
-  <!-- {!! Html::style('/assets/plugins/plugin.css') !!} -->
 @endpush
 
 @section('content')
 <div class="row">
-    <div class="col-xl-4 col-lg-5 col-md-6 col-sm-12 grid-margin stretch-card">
+    <div class="col-xl-4 col-lg-6 col-md-6 col-sm-12 grid-margin stretch-card">
         <div class="card w-100">
             <div class="card-body p-3">
                 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -54,6 +53,88 @@
                 @endforelse
                 @if($lesp_expiry_count > 5)
                     <div class="pt-2 text-center"><a href="{{ route('dashboard.lesp-expiry') }}" class="small">View all {{ $lesp_expiry_count }} records</a></div>
+                @endif
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 col-lg-6 col-md-6 col-sm-12 grid-margin stretch-card">
+        <div class="card w-100">
+            <div class="card-body p-3">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="card-title mb-0">Upcoming Birthdays</h4>
+                    <a href="{{ route('dashboard.birthdays') }}" class="small">View all</a>
+                </div>
+                <div class="bg-light rounded p-2 mb-2">
+                    <div class="h4 mb-0">{{ $birthday_count }}</div>
+                    <small class="text-muted">Birthdays in the next 30 days</small>
+                </div>
+                @forelse($upcoming_birthdays as $employee)
+                    @php
+                        $assignment = $employee->branches->pluck('name')->filter()->implode(', ');
+                        if (!$assignment) $assignment = $employee->areas->pluck('name')->filter()->implode(', ');
+                        if (!$assignment && $employee->area) $assignment = $employee->area->name;
+                    @endphp
+                    <div class="border-bottom py-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <a href="{{ route('hr.employee.show', $employee->id) }}" class="font-weight-bold">
+                                {{ $employee->firstname }} {{ $employee->lastname }}
+                            </a>
+                            <span class="badge badge-info">{{ $employee->next_birthday->format('M d') }}</span>
+                        </div>
+                        <div class="small text-muted">
+                            Turning {{ $employee->age_turning }} · In {{ $employee->days_until_birthday }} days
+                            @if($assignment) · {{ $assignment }} @endif
+                        </div>
+                    </div>
+                @empty
+                    <p class="text-muted small mb-0">No employee birthdays in the next 30 days.</p>
+                @endforelse
+                @if($birthday_count > 5)
+                    <div class="pt-2 text-center"><a href="{{ route('dashboard.birthdays') }}" class="small">View all {{ $birthday_count }} birthdays</a></div>
+                @endif
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 col-lg-6 col-md-6 col-sm-12 grid-margin stretch-card">
+        <div class="card w-100">
+            <div class="card-body p-3">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="card-title mb-0">Retirement Monitoring</h4>
+                    <a href="{{ route('dashboard.retirement') }}" class="small">View all</a>
+                </div>
+                <div class="bg-light rounded p-2 mb-2">
+                    <div class="h4 mb-0 text-warning">{{ $retirement_count }}</div>
+                    <small class="text-muted">Active employees aged 59 and above</small>
+                </div>
+                @forelse($retirement_employees as $employee)
+                    @php
+                        $assignment = $employee->branches->pluck('name')->filter()->implode(', ');
+                        if (!$assignment) $assignment = $employee->areas->pluck('name')->filter()->implode(', ');
+                        if (!$assignment && $employee->area) $assignment = $employee->area->name;
+                    @endphp
+                    <div class="border-bottom py-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <a href="{{ route('hr.employee.show', $employee->id) }}" class="font-weight-bold">
+                                {{ $employee->firstname }} {{ $employee->lastname }}
+                            </a>
+                            @if($employee->current_age >= 60)
+                                <span class="badge badge-danger">{{ $employee->current_age }} years</span>
+                            @else
+                                <span class="badge badge-warning">{{ $employee->current_age }} years</span>
+                            @endif
+                        </div>
+                        <div class="small text-muted">
+                            60th birthday: {{ $employee->sixtieth_birthday->format('M d, Y') }}
+                            @if($assignment) · {{ $assignment }} @endif
+                        </div>
+                    </div>
+                @empty
+                    <p class="text-muted small mb-0">No active employees aged 59 or above.</p>
+                @endforelse
+                @if($retirement_count > 5)
+                    <div class="pt-2 text-center"><a href="{{ route('dashboard.retirement') }}" class="small">View all {{ $retirement_count }} employees</a></div>
                 @endif
             </div>
         </div>

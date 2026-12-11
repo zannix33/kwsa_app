@@ -51,7 +51,7 @@ class BillingHistoricalSnapshotService
             $events[$id]['guards'][] = $entry['guard'];
         }
 
-        $totalKeys = ['guard_count', 'half_month_rate', 'additional_post_amount', 'regular_ot', 'special_ot', 'holiday_ot', 'regular_nd', 'special_nd', 'holiday_nd', 'deduction_hours', 'deductions', 'before_fee', 'agency_fee', 'ewt', 'retirement_half', 'gross', 'penalty_hours', 'penalty_amount', 'net_payable'];
+        $totalKeys = ['guard_count', 'half_month_rate', 'additional_post_amount', 'regular_ot', 'special_ot', 'holiday_ot', 'regular_nd', 'special_nd', 'holiday_nd', 'deduction_hours', 'deductions', 'before_fee', 'agency_fee', 'ewt', 'cebuana_agency_fee_deduction', 'retirement_half', 'gross', 'penalty_hours', 'penalty_amount', 'net_payable'];
         $areaTotals = array_fill_keys($totalKeys, 0.0);
         foreach ($branches as $branchData) {
             foreach ($branchData['guards'] as $guardData) {
