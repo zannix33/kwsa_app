@@ -148,7 +148,7 @@ class PayrollGenerationService
 
             // Retrieve all unassigned DTRs in the period, including event DTRs,
             // then exclude events marked Paid on day from payroll calculations.
-            $periodDtrs = DailyTimeRecord::with('companyEvent')
+            $periodDtrs = DailyTimeRecord::with(['companyEvent', 'area.client', 'branch.area.client'])
                 ->where('user_id', $user->id)
                 ->whereNull('payroll_id')
                 ->whereDate(
@@ -294,6 +294,7 @@ class PayrollGenerationService
                             'daily_rate' => $row['daily_rate'] ?? null,
                         ];
                     }, $result['rate_breakdown'] ?? []),
+                    'simple_style_contributions' => null,
                 ],
             ])->save();
 
@@ -456,40 +457,71 @@ class PayrollGenerationService
                 ->distinct()
                 ->count('work_date');
 
-            if ($daysWorkedInPeriod >= 7) {
-                $sss = SSSService::compute(
-                    $result['earnings']['overall_pay']
-                );
-
-                $pagibigRate = PayrollRate::where('slug', 'pagibig')
-                    ->firstOrFail()
-                    ->rate;
-
-                $philhealthRate = PayrollRate::where('slug', 'philhealth')
-                    ->firstOrFail()
-                    ->rate;
-
-                PayrollItemService::deduction(
-                    $payroll,
-                    'SSS',
-                    'SSS Contribution',
-                    $sss
-                );
-
-                PayrollItemService::deduction(
-                    $payroll,
-                    'PHIC',
-                    'PhilHealth Contribution',
-                    $philhealthRate
-                );
-
-                PayrollItemService::deduction(
-                    $payroll,
-                    'PAGIBIG',
-                    'PagIBIG Contribution',
-                    $pagibigRate
-                );
+            // Simple Style payroll contributions come from the assigned client's Billing Configuration.
+            // Each unique attended calendar date contributes monthly_amount / 30. When an employee
+            // has multiple Simple Style area/client assignments on one date, use the average configured
+            // daily amount for that date so the employee is not charged twice for a single day.
+            $simpleConfigByDate = [];
+            foreach ($dtrs as $dtr) {
+                $area = $dtr->area ?: ($dtr->branch ? $dtr->branch->area : null);
+                $client = $area ? $area->client : null;
+                if (!$area || !$client || ($client->billing_style ?? null) !== 'simple') {
+                    continue;
+                }
+                $regionPrefix = strtoupper((string) ($area->region_type ?? 'NCR')) === 'PROVINCIAL' ? 'provincial' : 'ncr';
+                $dateKey = \Carbon\Carbon::parse($dtr->work_date)->toDateString();
+                $configKey = $client->id . ':' . $regionPrefix;
+                $simpleConfigByDate[$dateKey][$configKey] = [
+                    'client_id' => (int) $client->id,
+                    'region_type' => $regionPrefix,
+                    'sss_monthly' => (float) ($client->{$regionPrefix.'_sss_premium'} ?? 0),
+                    'philhealth_monthly' => (float) ($client->{$regionPrefix.'_philhealth_monthly'} ?? 0),
+                    'pagibig_monthly' => (float) ($client->{$regionPrefix.'_pagibig_fund'} ?? 0),
+                ];
             }
+
+            $simpleStyleContributionTotals = ['sss' => 0.0, 'philhealth' => 0.0, 'pagibig' => 0.0];
+            $simpleStyleContributionSnapshot = null;
+            if (!empty($simpleConfigByDate)) {
+                $dailyBreakdown = [];
+                foreach ($simpleConfigByDate as $date => $configs) {
+                    $configs = array_values($configs);
+                    $count = max(1, count($configs));
+                    $daily = [
+                        'sss' => array_sum(array_column($configs, 'sss_monthly')) / 30 / $count,
+                        'philhealth' => array_sum(array_column($configs, 'philhealth_monthly')) / 30 / $count,
+                        'pagibig' => array_sum(array_column($configs, 'pagibig_monthly')) / 30 / $count,
+                    ];
+                    foreach ($daily as $key => $amount) {
+                        $simpleStyleContributionTotals[$key] += $amount;
+                    }
+                    $dailyBreakdown[] = ['work_date' => $date, 'configuration' => $configs, 'daily_amounts' => $daily];
+                }
+                foreach ($simpleStyleContributionTotals as $key => $amount) {
+                    $simpleStyleContributionTotals[$key] = round($amount, 2);
+                }
+                $simpleStyleContributionSnapshot = [
+                    'basis' => 'monthly_amount_divided_by_30_times_unique_attended_days',
+                    'unique_attended_days' => count($simpleConfigByDate),
+                    'daily_breakdown' => $dailyBreakdown,
+                    'totals' => $simpleStyleContributionTotals,
+                ];
+                PayrollItemService::deduction($payroll, 'SSS', 'SSS Contribution', $simpleStyleContributionTotals['sss']);
+                PayrollItemService::deduction($payroll, 'PHIC', 'PhilHealth Contribution', $simpleStyleContributionTotals['philhealth']);
+                PayrollItemService::deduction($payroll, 'PAGIBIG', 'Pag-IBIG Contribution', $simpleStyleContributionTotals['pagibig']);
+            } elseif ($daysWorkedInPeriod >= 7) {
+                // Preserve the existing contribution rule for non-Simple Style payrolls.
+                $sss = SSSService::compute($result['earnings']['overall_pay']);
+                $pagibigRate = PayrollRate::where('slug', 'pagibig')->firstOrFail()->rate;
+                $philhealthRate = PayrollRate::where('slug', 'philhealth')->firstOrFail()->rate;
+                PayrollItemService::deduction($payroll, 'SSS', 'SSS Contribution', $sss);
+                PayrollItemService::deduction($payroll, 'PHIC', 'PhilHealth Contribution', $philhealthRate);
+                PayrollItemService::deduction($payroll, 'PAGIBIG', 'PagIBIG Contribution', $pagibigRate);
+            }
+            // Update the snapshot after the contribution calculation has completed.
+            $payrollSnapshot = $payroll->calculation_snapshot ?? [];
+            $payrollSnapshot['simple_style_contributions'] = $simpleStyleContributionSnapshot;
+            $payroll->forceFill(['calculation_snapshot' => $payrollSnapshot])->save();
 
             /*
             |--------------------------------------------------------------------------

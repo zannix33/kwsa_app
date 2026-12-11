@@ -132,6 +132,13 @@ class BillingGuardBillingDataService
                         'region_type' => $regionPrefix,
                         'settings' => $settings,
                     ];
+                    $guard['simple_contribution_configuration'] = ($client && ($area['billing_style'] ?? 'contract_based') === 'simple') ? [
+                        'client_id' => (int) $client->id,
+                        'region_type' => $regionPrefix,
+                        'sss_monthly' => (float) ($client->{$regionPrefix.'_sss_premium'} ?? 0),
+                        'philhealth_monthly' => (float) ($client->{$regionPrefix.'_philhealth_monthly'} ?? 0),
+                        'pagibig_monthly' => (float) ($client->{$regionPrefix.'_pagibig_fund'} ?? 0),
+                    ] : null;
                     $guard['billing_daily_rate'] = round($dailyRate, 2);
                     $guard['billing_hourly_rate'] = round($dailyRate / 8, 6);
 

@@ -18,10 +18,10 @@ class ClientController extends Controller {
      $data = $request->validate([
          'contract_cost_config_enabled' => 'required|boolean',
          'ncr_sss_premium' => 'required|numeric|min:0', 'ncr_ecc_contribution' => 'required|numeric|min:0',
-         'ncr_philhealth_rate' => 'required|numeric|min:0|max:100', 'ncr_pagibig_fund' => 'required|numeric|min:0',
+         'ncr_philhealth_rate' => 'required|numeric|min:0|max:100', 'ncr_philhealth_monthly' => 'nullable|numeric|min:0', 'ncr_pagibig_fund' => 'required|numeric|min:0',
          'ncr_uniform_allowance' => 'required|numeric|min:0',
          'provincial_sss_premium' => 'required|numeric|min:0', 'provincial_ecc_contribution' => 'required|numeric|min:0',
-         'provincial_philhealth_rate' => 'required|numeric|min:0|max:100', 'provincial_pagibig_fund' => 'required|numeric|min:0',
+         'provincial_philhealth_rate' => 'required|numeric|min:0|max:100', 'provincial_philhealth_monthly' => 'nullable|numeric|min:0', 'provincial_pagibig_fund' => 'required|numeric|min:0',
          'provincial_uniform_allowance' => 'required|numeric|min:0',
      ]);
      $client->update($data);

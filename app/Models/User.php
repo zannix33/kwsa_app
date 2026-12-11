@@ -125,6 +125,11 @@ class User extends Authenticatable
         return $this->belongsTo(Area::class);
     }
 
+    public function medicalExaminations()
+    {
+        return $this->hasMany(EmployeeMedicalExamination::class)->orderByDesc('created_at');
+    }
+
     public function dailyTimeRecords()
     {
         return $this->hasMany(DailyTimeRecord::class);

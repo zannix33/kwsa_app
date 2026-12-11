@@ -398,6 +398,58 @@
 
                 </div>
 
+                @if(auth()->user()->department_type === 'Admin')
+                    <div class="card shadow-sm mb-4">
+                        <div class="card-header bg-info text-white"><strong>Medical Examination Records</strong></div>
+                        <div class="card-body">
+                            @php
+                                $medicalTypes = [
+                                    'physical' => 'Physical Examination',
+                                    'neuro_psychological' => 'Neuro-Psychological Test',
+                                    'drug' => 'Drug Testing',
+                                ];
+                                $medicalHistory = $employee->medicalExaminations()->get()->groupBy('test_type');
+                            @endphp
+                            <div class="alert alert-info small">Medical records and uploaded certificates are restricted to Admin/HR users. Each new entry is retained in the employee's history.</div>
+                            @foreach($medicalTypes as $type => $label)
+                                <div class="border rounded p-3 mb-3">
+                                    <h5>{{ $label }}</h5>
+                                    @forelse($medicalHistory->get($type, collect()) as $record)
+                                        <div class="border-bottom py-2">
+                                            <div class="d-flex justify-content-between">
+                                                <strong>{{ ucfirst($record->status) }}</strong>
+                                                <small class="text-muted">Recorded {{ $record->created_at->format('M d, Y') }}</small>
+                                            </div>
+                                            <div class="small">Completed: {{ $record->completed_at ? $record->completed_at->format('M d, Y') : '—' }} · Next due: {{ $record->next_due_at ? $record->next_due_at->format('M d, Y') : '—' }}</div>
+                                            @if($record->provider)<div class="small">Provider: {{ $record->provider }}</div>@endif
+                                            @if($record->remarks)<div class="small">Remarks: {{ $record->remarks }}</div>@endif
+                                            @if($record->document_path)<a class="small" href="{{ route('hr.employee.medical-examinations.document', $record->id) }}">View certificate / document</a>@endif
+                                            <div class="small text-muted">Entered by: {{ optional($record->enteredBy)->name ?? 'Unavailable' }} @if($record->updatedBy) · Updated by: {{ $record->updatedBy->name }} @endif</div>
+                                        </div>
+                                    @empty
+                                        <p class="text-muted small">No history recorded.</p>
+                                    @endforelse
+                                    <form method="POST" action="{{ route('hr.employee.medical-examinations.store', $employee->id) }}" enctype="multipart/form-data" class="mt-3">
+                                        @csrf
+                                        <input type="hidden" name="test_type" value="{{ $type }}">
+                                        <div class="form-row">
+                                            <div class="form-group col-md-3"><label>Status</label><select name="status" class="form-control" required><option value="completed">Completed</option><option value="pending">Pending</option></select></div>
+                                            <div class="form-group col-md-3"><label>Completion Date</label><input type="date" name="completed_at" class="form-control"></div>
+                                            <div class="form-group col-md-6"><label>Medical Provider / Testing Facility</label><input type="text" name="provider" class="form-control" maxlength="255"></div>
+                                        </div>
+                                        <div class="form-row">
+                                            <div class="form-group col-md-6"><label>Certificate / Document (PDF/JPG/PNG, max 10MB)</label><input type="file" name="document" class="form-control-file" accept=".pdf,.jpg,.jpeg,.png"></div>
+                                            <div class="form-group col-md-6"><label>Remarks</label><input type="text" name="remarks" class="form-control" maxlength="5000"></div>
+                                        </div>
+                                        <button type="submit" class="btn btn-sm btn-primary">Add {{ $label }} Record</button>
+                                        <small class="text-muted ml-2">Next due date is automatically set to one year after completion.</small>
+                                    </form>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
             </div>
 
         </div>

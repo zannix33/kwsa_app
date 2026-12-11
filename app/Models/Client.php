@@ -14,8 +14,8 @@ class Client extends Model
         'billing_style', 'agency_fee_percentage', 'include_retirement_contribution',
         'apply_overtime_rate', 'apply_night_diff_rate', 'apply_special_holiday_premium',
         'premium_combination_method', 'contract_cost_config_enabled',
-        'ncr_sss_premium', 'ncr_ecc_contribution', 'ncr_philhealth_rate', 'ncr_pagibig_fund', 'ncr_uniform_allowance',
-        'provincial_sss_premium', 'provincial_ecc_contribution', 'provincial_philhealth_rate', 'provincial_pagibig_fund', 'provincial_uniform_allowance',
+        'ncr_sss_premium', 'ncr_ecc_contribution', 'ncr_philhealth_rate', 'ncr_philhealth_monthly', 'ncr_pagibig_fund', 'ncr_uniform_allowance',
+        'provincial_sss_premium', 'provincial_ecc_contribution', 'provincial_philhealth_rate', 'provincial_philhealth_monthly', 'provincial_pagibig_fund', 'provincial_uniform_allowance',
     ];
 
     protected $casts = [

@@ -186,6 +186,7 @@ class BillingGenerationService
                         'agency_fee_percentage' => (float) ($group['area']['agency_fee_percentage'] ?? 20),
                         'include_retirement_contribution' => (bool) ($group['area']['include_retirement_contribution'] ?? true),
                         'contract_cost_configuration' => collect($rows)->map(function ($guard) { return $guard['contract_cost_configuration'] ?? null; })->filter()->unique()->values()->all(),
+                        'simple_contribution_configuration' => collect($rows)->map(function ($guard) { return $guard['simple_contribution_configuration'] ?? null; })->filter()->unique()->values()->all(),
                         'ewt_enabled' => ($group['area']['billing_style'] ?? 'contract_based') !== 'simple',
                     'events_use_contract_based' => true,
                     ],

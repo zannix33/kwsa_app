@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Models\EmployeeMedicalExamination;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -70,6 +71,53 @@ class DashboardController extends Controller
             ->values();
     }
 
+    private function medicalRecords($type)
+    {
+        $today = Carbon::today();
+        $employees = User::whereIn('employment_status', ['Employed', 'Temporary'])
+            ->with(['medicalExaminations' => function ($query) use ($type) {
+                $query->where('test_type', $type)->orderByDesc('created_at');
+            }])
+            ->get();
+
+        return $employees->map(function ($employee) use ($today) {
+            $record = $employee->medicalExaminations->first();
+            $employee->medical_record = $record;
+            if (!$record || $record->status !== 'completed' || !$record->next_due_at) {
+                $employee->medical_status = 'incomplete';
+                $employee->medical_days_left = null;
+            } else {
+                $due = Carbon::parse($record->next_due_at)->startOfDay();
+                $days = $today->diffInDays($due, false);
+                $employee->medical_days_left = $days;
+                $employee->medical_status = $days < 0 ? 'overdue' : ($days <= 30 ? 'red' : ($days <= 60 ? 'orange' : 'green'));
+            }
+            return $employee;
+        })->sortBy(function ($employee) {
+            if ($employee->medical_status === 'overdue') return -2;
+            if ($employee->medical_status === 'red') return -1;
+            if ($employee->medical_status === 'orange') return 0;
+            if ($employee->medical_status === 'green') return $employee->medical_days_left;
+            return 999999;
+        })->values();
+    }
+
+    public function medical($type)
+    {
+        $labels = [
+            'physical' => 'Physical Examination',
+            'neuro_psychological' => 'Neuro-Psychological Test',
+            'drug' => 'Drug Testing',
+        ];
+        abort_unless(isset($labels[$type]), 404);
+        $medical_employees = $this->medicalRecords($type);
+        return view('pages.dashboard.medical', [
+            'medical_employees' => $medical_employees,
+            'medical_title' => $labels[$type],
+            'medical_type' => $type,
+        ]);
+    }
+
     public function index()
     {
         $today = Carbon::today();
@@ -94,6 +142,18 @@ class DashboardController extends Controller
         $retirement_count = $retirementEmployees->count();
         $retirement_employees = $retirementEmployees->take(5);
 
+        $medicalTypes = ['physical', 'neuro_psychological', 'drug'];
+        $medicalWidgets = [];
+        foreach ($medicalTypes as $medicalType) {
+            $records = $this->medicalRecords($medicalType);
+            $medicalWidgets[$medicalType] = [
+                'count' => $records->filter(fn ($employee) => in_array($employee->medical_status, ['orange', 'red']))->count(),
+                'overdue' => $records->where('medical_status', 'overdue')->count(),
+                'incomplete' => $records->where('medical_status', 'incomplete')->count(),
+                'employees' => $records->take(5),
+            ];
+        }
+
         $employees = User::all();
 
         return view('dashboard', compact(
@@ -104,7 +164,8 @@ class DashboardController extends Controller
             'upcoming_birthdays',
             'birthday_count',
             'retirement_employees',
-            'retirement_count'
+            'retirement_count',
+            'medicalWidgets'
         ));
     }
 

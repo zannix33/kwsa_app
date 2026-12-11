@@ -139,18 +139,20 @@
                                             <div class="card-body">
                                                 @php
                                                     $fields = [
-                                                        'sss_premium' => ['SSS Premium (₱)', 'number'],
+                                                        'sss_premium' => ['SSS Monthly Amount (₱)', 'number'],
                                                         'ecc_contribution' => ['ECC Contribution (₱)', 'number'],
-                                                        'philhealth_rate' => ['PhilHealth Rate (%)', 'number'],
-                                                        'pagibig_fund' => ['Pag-IBIG Fund (₱)', 'number'],
+                                                        'philhealth_rate' => ['PhilHealth Rate (%) — Contract-Based', 'number'],
+                                                        'philhealth_monthly' => ['PhilHealth Monthly Amount (₱) — Simple Style only', 'number'],
+                                                        'pagibig_fund' => ['Pag-IBIG Monthly Amount (₱)', 'number'],
                                                         'uniform_allowance' => ['Uniform Allowance (₱)', 'number'],
                                                     ];
                                                 @endphp
                                                 @foreach($fields as $field => $meta)
                                                     @php $inputName = $regionKey.'_'.$field; @endphp
+                                                    @if($field === 'philhealth_monthly' && ($client->billing_style ?? 'contract_based') !== 'simple') @continue @endif
                                                     <div class="form-group mb-2">
                                                         <label for="{{ $inputName }}">{{ $meta[0] }}</label>
-                                                        <input type="number" step="0.01" min="0" class="form-control" id="{{ $inputName }}" name="{{ $inputName }}" value="{{ old($inputName, $client->{$inputName}) }}" required>
+                                                        <input type="number" step="0.01" min="0" class="form-control" id="{{ $inputName }}" name="{{ $inputName }}" value="{{ old($inputName, $client->{$inputName}) }}" {{ $field === 'philhealth_monthly' ? '' : 'required' }}>
                                                     </div>
                                                 @endforeach
                                             </div>

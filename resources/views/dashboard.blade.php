@@ -139,6 +139,51 @@
             </div>
         </div>
     </div>
+    @php
+        $medicalLabels = [
+            'physical' => 'Physical Examination',
+            'neuro_psychological' => 'Neuro-Psychological Test',
+            'drug' => 'Drug Testing',
+        ];
+    @endphp
+    @foreach($medicalLabels as $type => $label)
+        @php($widget = $medicalWidgets[$type])
+        <div class="col-xl-4 col-lg-6 col-md-6 col-sm-12 grid-margin stretch-card">
+            <div class="card w-100">
+                <div class="card-body p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h4 class="card-title mb-0">{{ $label }}</h4>
+                        <a href="{{ route('dashboard.medical', $type) }}" class="small">View all</a>
+                    </div>
+                    <div class="d-flex mb-2">
+                        <div class="bg-light rounded p-2 mr-2 flex-fill"><div class="h4 mb-0 text-warning">{{ $widget['count'] }}</div><small class="text-muted">Due soon</small></div>
+                        <div class="bg-light rounded p-2 mr-2 flex-fill"><div class="h4 mb-0 text-danger">{{ $widget['overdue'] }}</div><small class="text-muted">Overdue</small></div>
+                        <div class="bg-light rounded p-2 flex-fill"><div class="h4 mb-0">{{ $widget['incomplete'] }}</div><small class="text-muted">Incomplete</small></div>
+                    </div>
+                    @forelse($widget['employees'] as $medicalEmployee)
+                        <div class="border-bottom py-2 d-flex justify-content-between align-items-center">
+                            <div class="pr-2">
+                                <a href="{{ route('hr.employee.show', $medicalEmployee->id) }}" class="font-weight-bold">{{ $medicalEmployee->firstname }} {{ $medicalEmployee->lastname }}</a>
+                                <div class="small text-muted">
+                                    @if($medicalEmployee->medical_record && $medicalEmployee->medical_record->next_due_at)
+                                        Due {{ $medicalEmployee->medical_record->next_due_at->format('M d, Y') }}
+                                    @else No completed record @endif
+                                </div>
+                            </div>
+                            @if($medicalEmployee->medical_status === 'incomplete') <span class="badge badge-secondary">Incomplete</span>
+                            @elseif($medicalEmployee->medical_status === 'overdue') <span class="badge badge-danger">Overdue</span>
+                            @elseif($medicalEmployee->medical_status === 'red') <span class="badge badge-danger">≤30 days</span>
+                            @elseif($medicalEmployee->medical_status === 'orange') <span class="badge badge-warning">≤60 days</span>
+                            @else <span class="badge badge-success">Current</span> @endif
+                        </div>
+                    @empty
+                        <p class="text-muted small mb-0">No active employees to monitor.</p>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+    @endforeach
+
 </div>
 @endsection
 

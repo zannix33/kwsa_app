@@ -38,6 +38,7 @@ Route::group(['middleware' => ['auth']], function () {
     Route::get('/dashboard/lesp-expiry', [\App\Http\Controllers\DashboardController::class, 'lespExpiry'])->name('dashboard.lesp-expiry');
     Route::get('/dashboard/birthdays', [\App\Http\Controllers\DashboardController::class, 'birthdays'])->name('dashboard.birthdays');
     Route::get('/dashboard/retirement', [\App\Http\Controllers\DashboardController::class, 'retirement'])->name('dashboard.retirement');
+    Route::get('/dashboard/medical/{type}', [\App\Http\Controllers\DashboardController::class, 'medical'])->where('type', 'physical|neuro_psychological|drug')->name('dashboard.medical');
 
 
     //Route::get('/', function () {
@@ -47,6 +48,8 @@ Route::group(['middleware' => ['auth']], function () {
 // Route::get('/','DashboardController@index');
     Route::prefix('hr')->name('hr.')->group(function(){
         Route::resource('employee', EmployeeController::class);
+        Route::post('employee/{employee}/medical-examinations', [\App\Http\Controllers\EmployeeMedicalExaminationController::class, 'store'])->name('employee.medical-examinations.store');
+        Route::get('medical-examinations/{examination}/document', [\App\Http\Controllers\EmployeeMedicalExaminationController::class, 'download'])->name('employee.medical-examinations.document');
     });
 
     Route::resource('clients', ClientController::class);

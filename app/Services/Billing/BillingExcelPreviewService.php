@@ -143,20 +143,26 @@ class BillingExcelPreviewService
                     $penaltyHours = 0.0;
                     $additionalPostAmount = $isSimpleBilling ? 0.0 : $additionalPostDays * $additionalPostDailyRate;
                     $allowances = $isSimpleBilling ? (float) ($guard['billing_allowance_total'] ?? 0) : 0.0;
+                    $cost = $guard['contract_cost'];
+                    $simpleContributionConfig = $guard['simple_contribution_configuration'] ?? [];
+                    $simpleContributionFactor = ((float) ($guard['attended_days'] ?? 0)) / 30;
+                    $simpleSss = $isSimpleBilling ? round((float) ($simpleContributionConfig['sss_monthly'] ?? 0) * $simpleContributionFactor, 2) : 0.0;
+                    $simplePhilHealth = $isSimpleBilling ? round((float) ($simpleContributionConfig['philhealth_monthly'] ?? 0) * $simpleContributionFactor, 2) : 0.0;
+                    $simplePagibig = $isSimpleBilling ? round((float) ($simpleContributionConfig['pagibig_monthly'] ?? 0) * $simpleContributionFactor, 2) : 0.0;
                     $beforeFee = $halfMonth + $additionalPostAmount + $regularOt + $specialOt + $holidayOt
-                        + $regularNd + $specialNd + $holidayNd + $specialHolidayPremium + $allowances - $deductions;
+                        + $regularNd + $specialNd + $holidayNd + $specialHolidayPremium + $allowances
+                        + ($isSimpleBilling ? ($simpleSss + $simplePhilHealth + $simplePagibig) : 0.0) - $deductions;
                     if ($isSimpleBilling) {
                         $beforeFee = round($beforeFee, 2);
                     }
-                    $cost = $guard['contract_cost'];
                     $benefitComponents = $isSimpleBilling ? [
                         'average_pay_month' => round($simpleBasicPay, 2),
                         'thirteenth_month_pay' => 0.0,
                         'five_day_incentive' => 0.0,
                         'uniform_allowance' => 0.0,
-                        'sss_premium' => 0.0,
-                        'philhealth' => 0.0,
-                        'pagibig' => 0.0,
+                        'sss_premium' => $simpleSss,
+                        'philhealth' => $simplePhilHealth,
+                        'pagibig' => $simplePagibig,
                         'ecc_contribution' => 0.0,
                         'retirement_contribution' => 0.0,
                     ] : [
@@ -217,6 +223,8 @@ class BillingExcelPreviewService
                         'half_month_rate' => round($halfMonth, 2),
                         'simple_basic_days' => $isSimpleBilling ? (float) ($guard['attended_days'] ?? 0) : 0.0,
                         'simple_basic_pay' => $isSimpleBilling ? round($simpleBasicPay, 2) : 0.0,
+                        'simple_contribution_days' => $isSimpleBilling ? (float) ($guard['attended_days'] ?? 0) : 0.0,
+                        'simple_contribution_configuration' => $isSimpleBilling ? $simpleContributionConfig : null,
                         'benefit_components' => $benefitComponents,
                         'allowances' => round($allowances, 2),
                         'allowance_items' => $isSimpleBilling ? ($guard['billing_allowances'] ?? []) : [],
