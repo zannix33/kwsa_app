@@ -135,6 +135,7 @@ class PayrollCalculationService
              * A regular holiday takes precedence if both flags
              * are accidentally set on the same DTR.
              */
+            $holidayHours = 0.0;
             $specialHolidayHours = 0.0;
             $specialHolidayAmount = 0.0;
 
@@ -256,6 +257,7 @@ class PayrollCalculationService
                     'regular_holiday_overtime_rate_total' => 0,
                     'night_diff_rate_total' => 0,
                     'holiday_pay' => 0,
+                    'regular_holiday_hours' => 0,
                     'special_holiday_hours' => 0,
                     'sp_holiday_pay' => 0,
                     'late_minutes' => 0,
@@ -289,6 +291,8 @@ class PayrollCalculationService
             $rateBreakdown[$key]['night_diff_rate_total'] += $dtrNightDiffPay;
             $rateBreakdown[$key]['holiday_pay'] +=
                 $dtr->is_holiday ? $holidayAmount : 0;
+            $rateBreakdown[$key]['regular_holiday_hours'] +=
+                $dtr->is_holiday ? $holidayHours : 0;
             $rateBreakdown[$key]['special_holiday_hours'] +=
                 (!$dtr->is_holiday && $dtr->special_holiday)
                     ? $specialHolidayHours
@@ -330,6 +334,7 @@ class PayrollCalculationService
                          'overtime_hours',
                          'special_overtime_hours',
                          'regular_holiday_overtime_hours',
+                         'regular_holiday_hours',
                          'night_diff_hours',
                          'late_minutes',
                          'undertime_minutes',

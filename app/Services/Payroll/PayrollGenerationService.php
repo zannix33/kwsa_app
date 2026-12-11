@@ -369,13 +369,19 @@ class PayrollGenerationService
                     );
                 }
 
-                // Regular holiday
+                // Regular holiday (show actual worked holiday hours and hourly rate).
                 if ($breakdown['holiday_pay'] > 0) {
+                    $regularHolidayHours = (float) ($breakdown['regular_holiday_hours'] ?? 0);
+
                     PayrollItemService::earning(
                         $payroll,
                         PayrollItemService::REGHOLIDAY,
                         'Regular Holiday Pay (' . $rateLabel . ')',
-                        $breakdown['holiday_pay']
+                        $breakdown['holiday_pay'],
+                        $regularHolidayHours,
+                        $regularHolidayHours > 0
+                            ? $breakdown['holiday_pay'] / $regularHolidayHours
+                            : 0
                     );
                 }
 

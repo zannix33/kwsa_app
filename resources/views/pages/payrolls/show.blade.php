@@ -64,6 +64,7 @@
                                         'SOT',
                                         'ND',
                                         'REGHOLIDAY',
+                                        'REGHOLIDAYOT',
                                         'SPHOLIDAY',
                                         'HOLIDAY'
                                     ])
@@ -82,6 +83,7 @@
                                         'SOT',
                                         'ND',
                                         'REGHOLIDAY',
+                                        'REGHOLIDAYOT',
                                         'SPHOLIDAY',
                                         'HOLIDAY'
                                     ])
