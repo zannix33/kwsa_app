@@ -24,8 +24,6 @@ class EmployeeMedicalExaminationController extends Controller
     public function store(Request $request, User $employee)
     {
         $this->authorizeHr();
-        abort_unless($employee->department_type === 'Operations', 404);
-
         $data = $request->validate([
             'test_type' => 'required|in:physical,neuro_psychological,drug',
             'status' => 'required|in:completed,pending',
@@ -56,7 +54,7 @@ class EmployeeMedicalExaminationController extends Controller
     public function download(EmployeeMedicalExamination $examination)
     {
         $this->authorizeHr();
-        abort_unless($examination->employee && $examination->employee->department_type === 'Operations', 404);
+        abort_unless($examination->employee, 404);
         abort_unless($examination->document_path && Storage::disk('local')->exists($examination->document_path), 404);
         return Storage::disk('local')->download($examination->document_path);
     }
