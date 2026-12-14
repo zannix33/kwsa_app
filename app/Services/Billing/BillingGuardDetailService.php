@@ -104,6 +104,7 @@ class BillingGuardDetailService
                     'client_id' => $area->client_id,
                     'client_name' => optional($area->client)->name,
                     'billing_style' => $area->client->billing_style ?? 'contract_based',
+                    'client_category' => $area->client->category ?? null,
                     'agency_fee_percentage' => (float) ($area->client->agency_fee_percentage ?? 20),
                     'include_retirement_contribution' => $area->client ? (bool) $area->client->include_retirement_contribution : true,
                     'apply_overtime_rate' => $area->client ? (bool) $area->client->apply_overtime_rate : true,

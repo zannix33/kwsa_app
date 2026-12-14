@@ -98,6 +98,18 @@ class PayrollCalculationService
             $applyOvertimePremium = $client ? (bool) $client->apply_overtime_rate : true;
             $applyNightDiffPremium = $client ? (bool) $client->apply_night_diff_rate : true;
             $applySpecialHolidayPremium = $client ? (bool) ($client->apply_special_holiday_premium ?? true) : true;
+            // Revised overtime multipliers are restricted to Individual clients
+            // using Simple Style Billing. All other client/billing styles retain
+            // the existing overtime calculation.
+            $isIndividualSimpleClient = $client
+                && ($client->category ?? null) === 'individual'
+                && ($client->billing_style ?? null) === 'simple';
+            $regularOvertimeMultiplier = $applyOvertimePremium
+                ? ($isIndividualSimpleClient ? 1.00 : 1.25) : 1.00;
+            $specialOvertimeMultiplier = $applyOvertimePremium
+                ? ($isIndividualSimpleClient ? 1.30 : 1.69) : 1.00;
+            $legalHolidayOvertimeMultiplier = $applyOvertimePremium
+                ? ($isIndividualSimpleClient ? 2.00 : 2.60) : 1.00;
 
             $dailyRateTotal += $dailyRate;
             $hourlyRateTotal += $hourlyRate;
@@ -181,20 +193,20 @@ class PayrollCalculationService
                 if ($dtr->is_holiday) {
                     $regularHolidayOvertimeHours += $totalOvertimeHours;
                     $dtrRegularHolidayOvertimePay =
-                        $totalOvertimeHours * $hourlyRate * ($applyOvertimePremium ? 2.60 : 1.0);
+                        $totalOvertimeHours * $hourlyRate * $legalHolidayOvertimeMultiplier;
                     $regularHolidayOvertimePay += $dtrRegularHolidayOvertimePay;
-                } elseif ($isSunday || $dtr->special_holiday) {
+                } elseif ($dtr->special_holiday || ($isSunday && $applySpecialHolidayPremium)) {
                     $specialOvertimeHours += $totalOvertimeHours;
 
                     $dtrSpecialOvertimePay =
-                        $totalOvertimeHours * $hourlyRate * ($applyOvertimePremium ? 1.69 : 1.0);
+                        $totalOvertimeHours * $hourlyRate * $specialOvertimeMultiplier;
 
                     $specialOvertimePay += $dtrSpecialOvertimePay;
                 } else {
                     $overtimeHours += $totalOvertimeHours;
 
                     $dtrRegularOvertimePay =
-                        $totalOvertimeHours * $hourlyRate * ($applyOvertimePremium ? 1.25 : 1.0);
+                        $totalOvertimeHours * $hourlyRate * $regularOvertimeMultiplier;
 
                     $regularOvertimePay += $dtrRegularOvertimePay;
                 }
