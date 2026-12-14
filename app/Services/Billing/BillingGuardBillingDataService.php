@@ -117,7 +117,12 @@ class BillingGuardBillingDataService
                     $client = $clients->get($area['client_id'] ?? null);
                     $regionPrefix = strtoupper((string) ($area['region_type'] ?? 'NCR')) === 'PROVINCIAL' ? 'provincial' : 'ncr';
                     $settings = null;
-                    if ($client && $client->contract_cost_config_enabled && ($area['billing_style'] ?? 'contract_based') === 'contract_based') {
+                    // Client-specific contract-cost settings apply to both
+                    // Contract-Based and Cebuana billing. Cebuana uses the same
+                    // half-month contract base; only its fee/deduction treatment differs.
+                    $billingStyle = $area['billing_style'] ?? 'contract_based';
+                    if ($client && $client->contract_cost_config_enabled
+                        && in_array($billingStyle, ['contract_based', 'cebuana'], true)) {
                         $settings = [
                             'sss_premium' => $client->{$regionPrefix.'_sss_premium'},
                             'ecc_contribution' => $client->{$regionPrefix.'_ecc_contribution'},
