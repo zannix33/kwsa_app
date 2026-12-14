@@ -1,16 +1,32 @@
+@php
+    $sidebarUser = auth()->user();
+    $sidebarPosition = optional($sidebarUser->position)->name;
+    $sidebarInitials = collect([
+        trim((string) $sidebarUser->firstname),
+        trim((string) $sidebarUser->lastname),
+    ])->filter()->map(function ($part) { return mb_strtoupper(mb_substr($part, 0, 1)); })->implode('');
+    $sidebarInitials = $sidebarInitials ?: mb_strtoupper(mb_substr((string) ($sidebarUser->name ?? 'U'), 0, 1));
+    $sidebarPhoto = $sidebarUser->photo ? asset('storage/' . ltrim($sidebarUser->photo, '/')) : null;
+@endphp
 <nav class="sidebar sidebar-offcanvas dynamic-active-class-disabled" id="sidebar">
   <ul class="nav">
     <li class="nav-item nav-profile not-navigation-link">
       <div class="nav-link">
         <div class="user-wrapper">
-          <div class="profile-image">
-            <img src="{{ url('assets/images/faces/face0.jpg') }}" alt="profile image">
+          <div class="profile-image" style="width: 42px; height: 42px; flex: 0 0 42px;">
+            @if($sidebarPhoto)
+              <img src="{{ $sidebarPhoto }}" alt="{{ $sidebarUser->full_name }} profile photo"
+                   style="width:42px;height:42px;object-fit:cover;border-radius:50%;"
+                   onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+            @endif
+            <span aria-label="{{ $sidebarUser->full_name }} initials"
+                  style="{{ $sidebarPhoto ? 'display:none;' : 'display:flex;' }}width:42px;height:42px;border-radius:50%;align-items:center;justify-content:center;background:#e8eef7;color:#31527a;font-weight:600;font-size:14px;">{{ $sidebarInitials }}</span>
           </div>
           <div class="text-wrapper">
-            <p class="profile-name">{{ auth()->user()->firstname }} {{ auth()->user()->lastname }}</p>
+            <p class="profile-name">{{ $sidebarUser->full_name ?: $sidebarUser->name }}</p>
             <div class="dropdown" data-display="static">
-              <a href="#" class="nav-link d-flex user-switch-dropdown-toggler" id="UsersettingsDropdown" href="#" data-toggle="dropdown" aria-expanded="false">
-                <small class="designation text-muted">{{ auth()->user()->position }}</small>
+              <a class="nav-link d-flex user-switch-dropdown-toggler" id="UsersettingsDropdown" href="#" data-toggle="dropdown" aria-expanded="false">
+                <small class="designation text-muted">{{ $sidebarPosition ?: 'Position not set' }}</small>
                 <span class="status-indicator online"></span>
               </a>
               <div class="dropdown-menu" aria-labelledby="UsersettingsDropdown">

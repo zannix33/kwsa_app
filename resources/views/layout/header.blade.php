@@ -1,3 +1,12 @@
+@php
+    $headerUser = auth()->user();
+    $headerInitials = collect([
+        trim((string) $headerUser->firstname),
+        trim((string) $headerUser->lastname),
+    ])->filter()->map(function ($part) { return mb_strtoupper(mb_substr($part, 0, 1)); })->implode('');
+    $headerInitials = $headerInitials ?: mb_strtoupper(mb_substr((string) ($headerUser->name ?? 'U'), 0, 1));
+    $headerPhoto = $headerUser->photo ? asset('storage/' . ltrim($headerUser->photo, '/')) : null;
+@endphp
 <nav class="navbar default-layout col-lg-12 col-12 p-0 fixed-top d-flex flex-row">
   <div class="text-center navbar-brand-wrapper d-flex align-items-top justify-content-center">
     <a class="navbar-brand brand-logo" href="{{ url('/') }}">
@@ -115,8 +124,15 @@
       --}}
       <li class="nav-item dropdown d-none d-xl-inline-block">
         <a class="nav-link dropdown-toggle" id="UserDropdown" href="#" data-toggle="dropdown" aria-expanded="false">
-          <span class="profile-text d-none d-md-inline-flex">{{ auth()->user()->firstname }} {{ auth()->user()->lastname }}</span>
-          <img class="img-xs rounded-circle" src="{{ url('assets/images/faces/face0.jpg') }}" alt="Profile image"> </a>
+          <span class="profile-text d-none d-md-inline-flex">{{ $headerUser->full_name ?: $headerUser->name }}</span>
+          @if($headerPhoto)
+            <img class="img-xs rounded-circle" src="{{ $headerPhoto }}" alt="{{ $headerUser->full_name }} profile photo"
+                 style="width:32px;height:32px;object-fit:cover;"
+                 onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';">
+          @endif
+          <span class="img-xs rounded-circle" aria-label="{{ $headerUser->full_name }} initials"
+                style="{{ $headerPhoto ? 'display:none;' : 'display:inline-flex;' }}width:32px;height:32px;align-items:center;justify-content:center;background:#e8eef7;color:#31527a;font-size:11px;font-weight:600;vertical-align:middle;">{{ $headerInitials }}</span>
+        </a>
         <div class="dropdown-menu dropdown-menu-right navbar-dropdown" aria-labelledby="UserDropdown">
           <a class="dropdown-item p-0">
             <div class="d-flex border-bottom w-100 justify-content-center">
