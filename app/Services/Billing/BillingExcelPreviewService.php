@@ -118,8 +118,59 @@ class BillingExcelPreviewService
                     $penaltyHours = 0.0;
                     $additionalPostAmount = $additionalPostDays * $additionalPostDailyRate;
                     $allowances = $isSimpleBilling ? (float) ($guard['billing_allowance_total'] ?? 0) : 0.0;
-                    $beforeFee = $halfMonth + $additionalPostAmount + $regularOt + $specialOt + $holidayOt
-                        + $regularNd + $specialNd + $holidayNd + $allowances - $deductions;
+                    $simpleBreakdown = [
+                        'regular_days' => 0, 'regular_pay' => 0.0,
+                        'legal_holiday_days' => 0, 'legal_holiday_pay' => 0.0,
+                        'special_holiday_days' => 0, 'special_holiday_pay' => 0.0,
+                        'sunday_special_days' => 0, 'sunday_special_pay' => 0.0,
+                        'regular_ot_hours' => 0.0, 'regular_ot_amount' => 0.0,
+                        'legal_holiday_ot_hours' => 0.0, 'legal_holiday_ot_amount' => 0.0,
+                        'special_holiday_ot_hours' => 0.0, 'special_holiday_ot_amount' => 0.0,
+                        'sunday_special_ot_hours' => 0.0, 'sunday_special_ot_amount' => 0.0,
+                    ];
+                    if ($isSimpleBilling) {
+                        foreach (($guard['days'] ?? []) as $day) {
+                            if (empty($day['attended'])) continue;
+                            $dayRate = (float) ($day['daily_rate'] ?? $daily);
+                            $date = (string) ($day['work_date'] ?? '');
+                            $isSunday = $date !== '' && date('w', strtotime($date)) === '0';
+                            $isLegal = !empty($day['is_holiday']);
+                            $isSpecial = !empty($day['special_holiday']);
+                            $sundaySpecial = !$isLegal && $isSunday && !empty($area['apply_special_holiday_premium']);
+                            $dayOt = (float) ($day['overtime_hours'] ?? 0);
+                            if ($isLegal) {
+                                $simpleBreakdown['legal_holiday_days']++;
+                                $simpleBreakdown['legal_holiday_pay'] += $dayRate * 2;
+                                $simpleBreakdown['legal_holiday_ot_hours'] += $dayOt;
+                                $simpleBreakdown['legal_holiday_ot_amount'] += $dayOt * ($dayRate / 8) * $holidayOtMultiplier;
+                            } elseif ($sundaySpecial) {
+                                $simpleBreakdown['sunday_special_days']++;
+                                $simpleBreakdown['sunday_special_pay'] += $dayRate * 1.30;
+                                $simpleBreakdown['sunday_special_ot_hours'] += $dayOt;
+                                $simpleBreakdown['sunday_special_ot_amount'] += $dayOt * ($dayRate / 8) * $specialOtMultiplier;
+                            } elseif ($isSpecial) {
+                                $simpleBreakdown['special_holiday_days']++;
+                                $simpleBreakdown['special_holiday_pay'] += $dayRate * 1.30;
+                                $simpleBreakdown['special_holiday_ot_hours'] += $dayOt;
+                                $simpleBreakdown['special_holiday_ot_amount'] += $dayOt * ($dayRate / 8) * $specialOtMultiplier;
+                            } else {
+                                $simpleBreakdown['regular_days']++;
+                                $simpleBreakdown['regular_pay'] += $dayRate;
+                                $simpleBreakdown['regular_ot_hours'] += $dayOt;
+                                $simpleBreakdown['regular_ot_amount'] += $dayOt * ($dayRate / 8) * $regularOtMultiplier;
+                            }
+                        }
+                        foreach ($simpleBreakdown as $key => $value) {
+                            if (str_ends_with($key, '_pay') || str_ends_with($key, '_amount')) $simpleBreakdown[$key] = round($value, 2);
+                            elseif (str_ends_with($key, '_hours')) $simpleBreakdown[$key] = round($value, 2);
+                        }
+                    }
+                    $simpleBasePay = $isSimpleBilling
+                        ? $simpleBreakdown['regular_pay'] + $simpleBreakdown['legal_holiday_pay'] + $simpleBreakdown['special_holiday_pay'] + $simpleBreakdown['sunday_special_pay']
+                        : 0.0;
+                    $beforeFee = $isSimpleBilling
+                        ? $simpleBasePay + $simpleBreakdown['regular_ot_amount'] + $simpleBreakdown['legal_holiday_ot_amount'] + $simpleBreakdown['special_holiday_ot_amount'] + $simpleBreakdown['sunday_special_ot_amount'] + $regularNd + $specialNd + $holidayNd + $additionalPostAmount + $allowances - $deductions
+                        : $halfMonth + $additionalPostAmount + $regularOt + $specialOt + $holidayOt + $regularNd + $specialNd + $holidayNd + $allowances - $deductions;
                     if ($isSimpleBilling) {
                         $beforeFee = round($beforeFee, 2);
                     }
@@ -179,6 +230,8 @@ class BillingExcelPreviewService
                         'is_additional_post' => $isAdditionalPost,
                         'retirement_rank' => $guard['retirement_rank'] ?? null,
                         'half_month_rate' => round($halfMonth, 2),
+                        'simple_breakdown' => $simpleBreakdown,
+                        'simple_base_pay' => round($simpleBasePay, 2),
                         'benefit_components' => $benefitComponents,
                         'allowances' => round($allowances, 2),
                         'allowance_items' => $isSimpleBilling ? ($guard['billing_allowances'] ?? []) : [],
