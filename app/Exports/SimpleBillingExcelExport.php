@@ -37,6 +37,15 @@ class SimpleBillingExcelExport
             $rows = collect($area['branches'] ?? [])->flatMap(function ($branch) {
                 return collect($branch['guards'] ?? [])->map(fn ($guard) => ['branch' => $branch, 'guard' => $guard]);
             })->values();
+            $headers = [
+                'Branch','Guard','Regular Days','Regular Day Amount','Regular OT Hours','Regular OT Amount',
+                'Legal Holiday Days','Legal Holiday Amount','Legal Holiday OT Hours','Legal Holiday OT Amount',
+                'Special Holiday Days','Special Holiday Amount','Special Holiday OT Hours','Special Holiday OT Amount',
+                'Sunday (WOD) Days','Sunday (WOD) Amount','Sunday (WOD) OT Hours','Sunday (WOD) OT Amount',
+                'Daily Rate (Reference)','13th Month','5-Day Incentive','Uniform Allowance','SSS','PhilHealth','HDMF','ECC','Retirement',
+                'Additional Post','Regular ND','Sunday / Special ND','Holiday ND','Late / Undertime','Allowances','Subtotal','Agency Fee','Gross Billing','Penalties','Net Payable'
+            ];
+            $lastCol = Coordinate::stringFromColumnIndex(count($headers));
             $sheet->setCellValue('A1', 'KINGWIZARD SECURITY AGENCY — SIMPLE STYLE BILLING');
             $sheet->mergeCells('A1:'.$lastCol.'1');
             $sheet->setCellValue('A2', 'Client'); $sheet->setCellValue('B2', $area['client_name'] ?? '');
@@ -48,15 +57,6 @@ class SimpleBillingExcelExport
             $sheet->getStyle('H2')->getNumberFormat()->setFormatCode('0.00%');
             $sheet->setCellValue('G3', 'Retirement'); $sheet->setCellValue('H3', !empty($area['include_retirement_contribution']) ? 'Included' : 'Excluded');
 
-            $headers = [
-                'Branch','Guard','Regular Days','Regular Day Amount','Regular OT Hours','Regular OT Amount',
-                'Legal Holiday Days','Legal Holiday Amount','Legal Holiday OT Hours','Legal Holiday OT Amount',
-                'Special Holiday Days','Special Holiday Amount','Special Holiday OT Hours','Special Holiday OT Amount',
-                'Sunday (WOD) Days','Sunday (WOD) Amount','Sunday (WOD) OT Hours','Sunday (WOD) OT Amount',
-                'Daily Rate (Reference)','13th Month','5-Day Incentive','Uniform Allowance','SSS','PhilHealth','HDMF','ECC','Retirement',
-                'Additional Post','Regular ND','Sunday / Special ND','Holiday ND','Late / Undertime','Allowances','Subtotal','Agency Fee','Gross Billing','Penalties','Net Payable'
-            ];
-            $lastCol = Coordinate::stringFromColumnIndex(count($headers));
             $headerRow = 5;
             foreach ($headers as $column => $header) {
                 $sheet->setCellValue(Coordinate::stringFromColumnIndex($column + 1) . $headerRow, $header);
