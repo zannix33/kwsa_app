@@ -149,22 +149,43 @@ class BillingExcelPreviewService
                     $simpleSss = $isSimpleBilling ? round((float) ($simpleContributionConfig['sss_monthly'] ?? 0) * $simpleContributionFactor, 2) : 0.0;
                     $simplePhilHealth = $isSimpleBilling ? round((float) ($simpleContributionConfig['philhealth_monthly'] ?? 0) * $simpleContributionFactor, 2) : 0.0;
                     $simplePagibig = $isSimpleBilling ? round((float) ($simpleContributionConfig['pagibig_monthly'] ?? 0) * $simpleContributionFactor, 2) : 0.0;
+
+                    // Simple Style provisions are computed per attended day using
+                    // that day's effective regional PayRate, then accumulated.
+                    $simpleAttendedDays = collect($guard['days'] ?? [])->filter(fn ($day) => !empty($day['attended']));
+                    $simpleFiveDayIncentive = $isSimpleBilling
+                        ? round($simpleAttendedDays->sum(fn ($day) => ((float) ($day['daily_rate'] ?? $daily) * 5) / 12 / 30), 2)
+                        : 0.0;
+                    $simpleThirteenthMonth = $isSimpleBilling
+                        ? round($simpleAttendedDays->sum(fn ($day) => (((float) ($day['daily_rate'] ?? $daily) * 365) / 12 / 12 / 30)), 2)
+                        : 0.0;
+                    $simpleUniformAllowance = $isSimpleBilling
+                        ? round($simpleAttendedDays->count() * (100 / 30), 2)
+                        : 0.0;
+                    $simpleRetirement = ($isSimpleBilling && $includeRetirement)
+                        ? round($simpleAttendedDays->sum(fn ($day) => (((float) ($day['daily_rate'] ?? $daily) * 22.5) / 12 / 30)), 2)
+                        : 0.0;
+
                     $beforeFee = $halfMonth + $additionalPostAmount + $regularOt + $specialOt + $holidayOt
                         + $regularNd + $specialNd + $holidayNd + $specialHolidayPremium + $allowances
-                        + ($isSimpleBilling ? ($simpleSss + $simplePhilHealth + $simplePagibig) : 0.0) - $deductions;
+                        + ($isSimpleBilling
+                            ? ($simpleSss + $simplePhilHealth + $simplePagibig
+                                + $simpleFiveDayIncentive + $simpleThirteenthMonth
+                                + $simpleUniformAllowance + $simpleRetirement)
+                            : 0.0) - $deductions;
                     if ($isSimpleBilling) {
                         $beforeFee = round($beforeFee, 2);
                     }
                     $benefitComponents = $isSimpleBilling ? [
                         'average_pay_month' => round($simpleBasicPay, 2),
-                        'thirteenth_month_pay' => 0.0,
-                        'five_day_incentive' => 0.0,
-                        'uniform_allowance' => 0.0,
+                        'thirteenth_month_pay' => $simpleThirteenthMonth,
+                        'five_day_incentive' => $simpleFiveDayIncentive,
+                        'uniform_allowance' => $simpleUniformAllowance,
                         'sss_premium' => $simpleSss,
                         'philhealth' => $simplePhilHealth,
                         'pagibig' => $simplePagibig,
                         'ecc_contribution' => 0.0,
-                        'retirement_contribution' => 0.0,
+                        'retirement_contribution' => $simpleRetirement,
                     ] : [
                         'average_pay_month' => $isContractedPost ? round((float) $cost['average_pay_month'] / 2, 2) : 0.0,
                         'thirteenth_month_pay' => $isContractedPost ? round((float) $cost['thirteenth_month_pay'] / 2, 2) : 0.0,
