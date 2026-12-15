@@ -43,7 +43,7 @@ class SimpleBillingExcelExport
                 'Special Holiday Days','Special Holiday Amount','Special Holiday OT Hours','Special Holiday OT Amount',
                 'Sunday (WOD) Days','Sunday (WOD) Amount','Sunday (WOD) OT Hours','Sunday (WOD) OT Amount',
                 'Daily Rate (Reference)','13th Month','5-Day Incentive','Uniform Allowance','SSS','PhilHealth','HDMF','ECC','Retirement',
-                'Night Differential Days','Night Differential Amount','Late / Undertime','Allowances','Subtotal','Agency Fee','Gross Billing','Penalties','Net Payable'
+                'Night Differential Days','Night Differential Amount','Late / Undertime','Allowances','Subtotal','Agency Fee','Gross Billing','Penalties'
             ];
             $lastCol = Coordinate::stringFromColumnIndex(count($headers));
             $sheet->setCellValue('A1', 'KINGWIZARD SECURITY AGENCY — SIMPLE STYLE BILLING');
@@ -83,7 +83,7 @@ class SimpleBillingExcelExport
                     (int)($v['night_differential_days'] ?? 0), (float)($v['night_differential_amount'] ?? 0),
                     (float)($v['deductions'] ?? 0), (float)($v['allowances'] ?? 0),
                     (float)($v['before_fee'] ?? 0), (float)($v['agency_fee'] ?? 0),
-                    (float)($v['gross'] ?? 0), (float)($v['penalty_amount'] ?? 0), (float)($v['net_payable'] ?? 0),
+                    (float)($v['gross'] ?? 0), (float)($v['penalty_amount'] ?? 0),
                 ];
                 foreach ($values as $column => $value) {
                     $sheet->setCellValue(Coordinate::stringFromColumnIndex($column + 1) . $rowNumber, $value);

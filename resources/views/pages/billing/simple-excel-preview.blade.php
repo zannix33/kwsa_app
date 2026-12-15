@@ -40,7 +40,7 @@
                 <th rowspan="2">13th Month</th><th rowspan="2">5-Day Incentive</th><th rowspan="2">Uniform</th>
                 <th rowspan="2">SSS</th><th rowspan="2">PhilHealth</th><th rowspan="2">HDMF</th><th rowspan="2">ECC</th><th rowspan="2">Retirement</th>
                 <th rowspan="2">Night Differential Days</th><th rowspan="2">Night Differential Amount</th>
-                <th rowspan="2">Late / Undertime</th><th rowspan="2">Allowances</th><th rowspan="2">Subtotal</th><th rowspan="2">Agency Fee</th><th rowspan="2">Gross Billing</th><th rowspan="2">Penalties</th><th rowspan="2">Net Payable</th>
+                <th rowspan="2">Late / Undertime</th><th rowspan="2">Allowances</th><th rowspan="2">Subtotal</th><th rowspan="2">Agency Fee</th><th rowspan="2">Gross Billing</th><th rowspan="2">Penalties</th>
             </tr><tr>
                 <th>Days</th><th>Amount</th><th>Hours</th><th>Amount</th><th>Days</th><th>Amount</th><th>Hours</th><th>Amount</th>
                 <th>Days</th><th>Amount</th><th>Hours</th><th>Amount</th><th>Days</th><th>Amount</th><th>Hours</th><th>Amount</th>
@@ -61,10 +61,10 @@
                     <td class="num">{{ $money($b['thirteenth_month_pay'] ?? 0) }}</td><td class="num">{{ $money($b['five_day_incentive'] ?? 0) }}</td><td class="num">{{ $money($b['uniform_allowance'] ?? 0) }}</td>
                     <td class="num">{{ $money($b['sss_premium'] ?? 0) }}</td><td class="num">{{ $money($b['philhealth'] ?? 0) }}</td><td class="num">{{ $money($b['pagibig'] ?? 0) }}</td><td class="num">{{ $money($b['ecc_contribution'] ?? 0) }}</td><td class="num">{{ $money($b['retirement_contribution'] ?? 0) }}</td>
                     <td class="num">{{ (int)($v['night_differential_days'] ?? 0) }}</td><td class="num">{{ $money($v['night_differential_amount'] ?? 0) }}</td>
-                    <td class="num">{{ $money($v['deductions'] ?? 0) }}</td><td class="num">{{ $money($v['allowances'] ?? 0) }}</td><td class="num">{{ $money($v['before_fee'] ?? 0) }}</td><td class="num">{{ $money($v['agency_fee'] ?? 0) }}</td><td class="num">{{ $money($v['gross'] ?? 0) }}</td><td class="num">{{ $money($v['penalty_amount'] ?? 0) }}</td><td class="num">{{ $money($v['net_payable'] ?? 0) }}</td>
+                    <td class="num">{{ $money($v['deductions'] ?? 0) }}</td><td class="num">{{ $money($v['allowances'] ?? 0) }}</td><td class="num">{{ $money($v['before_fee'] ?? 0) }}</td><td class="num">{{ $money($v['agency_fee'] ?? 0) }}</td><td class="num">{{ $money($v['gross'] ?? 0) }}</td><td class="num">{{ $money($v['penalty_amount'] ?? 0) }}</td>
                 </tr>
             @endforeach
-            <tr class="total"><td colspan="30">TOTAL</td><td class="num">{{ $money($totals['before_fee'] ?? 0) }}</td><td class="num">{{ $money($totals['agency_fee'] ?? 0) }}</td><td class="num">{{ $money($totals['gross'] ?? 0) }}</td><td class="num">{{ $money($totals['penalty_amount'] ?? 0) }}</td><td class="num">{{ $money($totals['net_payable'] ?? 0) }}</td></tr>
+            <tr class="total"><td colspan="30">TOTAL</td><td class="num">{{ $money($totals['before_fee'] ?? 0) }}</td><td class="num">{{ $money($totals['agency_fee'] ?? 0) }}</td><td class="num">{{ $money($totals['gross'] ?? 0) }}</td><td class="num">{{ $money($totals['penalty_amount'] ?? 0) }}</td></tr>
             </tbody></table>
         <table class="summary">
             <tr><td>Subtotal</td><td>{{ $money($totals['before_fee'] ?? 0) }}</td></tr>
@@ -72,7 +72,6 @@
             <tr><td>Retirement Contribution</td><td>{{ $money($totals['retirement_half'] ?? 0) }}</td></tr>
             <tr><td>Gross Billing</td><td>{{ $money($totals['gross'] ?? 0) }}</td></tr>
             <tr><td>Penalties</td><td>{{ $money($totals['penalty_amount'] ?? 0) }}</td></tr>
-            <tr><td>Net Payable</td><td>{{ $money($totals['net_payable'] ?? 0) }}</td></tr>
         </table>
         <p class="muted">Simple Style Billing excludes EWT. Company Events remain under the existing Contract-Based/Event Billing process.</p>
     </section>
