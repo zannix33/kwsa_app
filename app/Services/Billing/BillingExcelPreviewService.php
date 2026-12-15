@@ -324,7 +324,29 @@ class BillingExcelPreviewService
                     // Simple Style Billing intentionally excludes EWT for now.
                     $ewt = $isSimpleBilling ? 0.0 : $fee * .02;
                     $retirementHalf = ($isContractedPost && $includeRetirement) ? $retirement / 2 : 0.0;
-                    $gross = $beforeFee + $fee - $ewt + $retirementHalf;
+                    if ($isSimpleBilling) {
+                        // Simple Style Gross Billing must include every benefit amount
+                        // displayed in the billing breakdown. The retirement contribution
+                        // is already one of those components, so do not add retirementHalf
+                        // again as a separate amount. average_pay_month is an internal
+                        // balancing field and is intentionally excluded from this sum.
+                        $simpleBenefitTotal = 0.0;
+                        foreach ([
+                            'thirteenth_month_pay',
+                            'five_day_incentive',
+                            'uniform_allowance',
+                            'sss_premium',
+                            'philhealth',
+                            'pagibig',
+                            'ecc_contribution',
+                            'retirement_contribution',
+                        ] as $benefitKey) {
+                            $simpleBenefitTotal += (float) ($benefitComponents[$benefitKey] ?? 0);
+                        }
+                        $gross = $beforeFee + $simpleBenefitTotal + $fee - $ewt;
+                    } else {
+                        $gross = $beforeFee + $fee - $ewt + $retirementHalf;
+                    }
                     $penaltyAmount = $penaltyHours * 200;
                     $cebuanaAgencyFeeDeduction = $isCebuanaBilling ? round($fee * 0.05, 2) : 0.0;
                     $net = $gross - $penaltyAmount - $cebuanaAgencyFeeDeduction;
