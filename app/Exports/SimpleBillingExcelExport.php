@@ -43,7 +43,7 @@ class SimpleBillingExcelExport
                 'Special Holiday Days','Special Holiday Amount','Special Holiday OT Hours','Special Holiday OT Amount',
                 'Sunday (WOD) Days','Sunday (WOD) Amount','Sunday (WOD) OT Hours','Sunday (WOD) OT Amount',
                 'Daily Rate (Reference)','13th Month','5-Day Incentive','Uniform Allowance','SSS','PhilHealth','HDMF','ECC','Retirement',
-                'Additional Post','Regular ND','Sunday / Special ND','Holiday ND','Late / Undertime','Allowances','Subtotal','Agency Fee','Gross Billing','Penalties','Net Payable'
+                'Additional Post','Night Differential Hours','Night Differential Amount','Late / Undertime','Allowances','Subtotal','Agency Fee','Gross Billing','Penalties','Net Payable'
             ];
             $lastCol = Coordinate::stringFromColumnIndex(count($headers));
             $sheet->setCellValue('A1', 'KINGWIZARD SECURITY AGENCY — SIMPLE STYLE BILLING');
@@ -80,7 +80,7 @@ class SimpleBillingExcelExport
                     (float)($b['uniform_allowance'] ?? 0), (float)($b['sss_premium'] ?? 0),
                     (float)($b['philhealth'] ?? 0), (float)($b['pagibig'] ?? 0), (float)($b['ecc_contribution'] ?? 0),
                     (float)($b['retirement_contribution'] ?? 0), (float)($v['additional_post_amount'] ?? 0),
-                    (float)($v['regular_nd'] ?? 0), (float)($v['special_nd'] ?? 0), (float)($v['holiday_nd'] ?? 0),
+                    (float)($v['night_differential_hours'] ?? 0), (float)($v['night_differential_amount'] ?? 0),
                     (float)($v['deductions'] ?? 0), (float)($v['allowances'] ?? 0),
                     (float)($v['before_fee'] ?? 0), (float)($v['agency_fee'] ?? 0),
                     (float)($v['gross'] ?? 0), (float)($v['penalty_amount'] ?? 0), (float)($v['net_payable'] ?? 0),
