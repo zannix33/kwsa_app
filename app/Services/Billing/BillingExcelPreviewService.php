@@ -131,16 +131,18 @@ class BillingExcelPreviewService
                     $regularNd = $applyNightDiffPremium ? (float) $guard['regular_nd_hours'] * ($daily / 8 * $regularOtMultiplier * .10) : 0;
                     $specialNd = $applyNightDiffPremium ? (float) $guard['sunday_special_nd_hours'] * ($daily / 8 * $specialOtMultiplier * .10) : 0;
                     $holidayNd = $applyNightDiffPremium ? (float) $guard['legal_holiday_nd_hours'] * ($daily / 8 * $holidayOtMultiplier * .10) : 0;
-                    $simpleNdHours = 0.0;
+                    $simpleNdDays = 0;
                     $simpleNdAmount = 0.0;
                     if ($isSimpleBilling && $applyNightDiffPremium) {
-                        // Simple Style has one ND category. Treat every ND hour at the
-                        // regular 10% premium, using that date's effective daily rate.
+                        // Simple Style uses a fixed three-hour ND premium per qualifying
+                        // attended day. DTR ND hours determine whether the day qualifies;
+                        // the billed amount is based on 3 hours at the regular 10% rate.
                         foreach (($guard['days'] ?? []) as $ndDay) {
                             $ndHours = (float) ($ndDay['night_differential_hours'] ?? 0);
-                            if ($ndHours <= 0) continue;
-                            $simpleNdHours += $ndHours;
-                            $simpleNdAmount += $ndHours * ((float) ($ndDay['daily_rate'] ?? $daily) / 8) * .10;
+                            if ($ndHours <= 0 || empty($ndDay['attended'])) continue;
+                            $simpleNdDays++;
+                            $dayRate = (float) ($ndDay['daily_rate'] ?? $daily);
+                            $simpleNdAmount += ($dayRate / 8) * .10 * 3;
                         }
                         $regularNd = round($simpleNdAmount, 2);
                         $specialNd = 0.0;
@@ -171,7 +173,7 @@ class BillingExcelPreviewService
                             'legal_holiday_ot_hours' => 0.0, 'legal_holiday_ot_amount' => 0.0,
                             'special_holiday_ot_hours' => 0.0, 'special_holiday_ot_amount' => 0.0,
                             'sunday_special_ot_hours' => 0.0, 'sunday_special_ot_amount' => 0.0,
-                            'night_differential_hours' => 0.0, 'night_differential_amount' => 0.0,
+                            'night_differential_days' => 0, 'night_differential_amount' => 0.0,
                         ];
 
                         foreach (($guard['days'] ?? []) as $day) {
@@ -222,7 +224,7 @@ class BillingExcelPreviewService
                             }
                         }
 
-                        $simpleBreakdown['night_differential_hours'] = round($simpleNdHours, 2);
+                        $simpleBreakdown['night_differential_days'] = $simpleNdDays;
                         $simpleBreakdown['night_differential_amount'] = round($simpleNdAmount, 2);
                         foreach ($simpleBreakdown as $key => $value) {
                             if (str_ends_with($key, '_pay') || str_ends_with($key, '_amount') || str_ends_with($key, '_hours')) {
@@ -250,50 +252,6 @@ class BillingExcelPreviewService
                         'retirement_contribution' => ($isContractedPost && $includeRetirement) ? round((float) $cost['retirement_contribution'] / 2, 2) : 0.0,
                     ];
                     if ($isSimpleBilling) {
-                        // Simple Style uses its own monthly contribution amounts when
-                        // Contract Cost Configuration is enabled. Convert monthly
-                        // amounts to a per-attended-day basis; PhilHealth uses the
-                        // Simple Style monthly amount, never the percentage setting.
-                        $simpleConfig = $guard['simple_contribution_configuration'] ?? null;
-                        if (!empty($simpleConfig['enabled'])) {
-                            $attendedDays = array_values(array_filter(
-                                $guard['days'] ?? [],
-                                fn ($day) => !empty($day['attended'])
-                            ));
-
-                            $dailyThirteenth = 0.0;
-                            $dailyFiveDay = 0.0;
-                            $dailyRetirement = 0.0;
-                            foreach ($attendedDays as $attendedDay) {
-                                $attendedRate = (float) ($attendedDay['daily_rate'] ?? $daily);
-                                $dailyThirteenth += ($attendedRate * 365 / 12 / 12 / 30);
-                                $dailyFiveDay += ($attendedRate * 5 / 12 / 30);
-                                $dailyRetirement += ($attendedRate * 22.5 / 12 / 30);
-                            }
-
-                            $attendedCount = count($attendedDays);
-                            $benefitComponents['thirteenth_month_pay'] = round($dailyThirteenth, 2);
-                            $benefitComponents['five_day_incentive'] = round($dailyFiveDay, 2);
-                            $benefitComponents['uniform_allowance'] = round(
-                                ((float) ($simpleConfig['uniform_monthly'] ?? 0) / 30) * $attendedCount, 2
-                            );
-                            $benefitComponents['sss_premium'] = round(
-                                ((float) ($simpleConfig['sss_monthly'] ?? 0) / 30) * $attendedCount, 2
-                            );
-                            $benefitComponents['philhealth'] = round(
-                                ((float) ($simpleConfig['philhealth_monthly'] ?? 0) / 30) * $attendedCount, 2
-                            );
-                            $benefitComponents['pagibig'] = round(
-                                ((float) ($simpleConfig['pagibig_monthly'] ?? 0) / 30) * $attendedCount, 2
-                            );
-                            $benefitComponents['ecc_contribution'] = round(
-                                ((float) ($simpleConfig['ecc_monthly'] ?? 0) / 30) * $attendedCount, 2
-                            );
-                            $benefitComponents['retirement_contribution'] = $includeRetirement
-                                ? round($dailyRetirement, 2)
-                                : 0.0;
-                        }
-
                         // Reconcile cent-level component rounding so the Simple Style
                         // line items add up exactly to the stored subtotal.
                         $lineSubtotal = array_sum($benefitComponents)
@@ -360,7 +318,7 @@ class BillingExcelPreviewService
                         'regular_nd' => round($regularNd, 2),
                         'special_nd' => round($specialNd, 2),
                         'holiday_nd' => round($holidayNd, 2),
-                        'night_differential_hours' => $isSimpleBilling ? round($simpleNdHours, 2) : null,
+                        'night_differential_days' => $isSimpleBilling ? $simpleNdDays : null,
                         'night_differential_amount' => $isSimpleBilling ? round($simpleNdAmount, 2) : null,
                         'agency_fee_base' => $isSimpleBilling ? round($simpleAgencyFeeBase, 2) : round($beforeFee, 2),
                         'deduction_hours' => round($deductionHours, 2),
