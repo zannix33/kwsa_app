@@ -145,11 +145,12 @@
                                                         'philhealth_monthly' => ['PhilHealth Monthly Amount (₱) — Simple Style only', 'number'],
                                                         'pagibig_fund' => ['Pag-IBIG Monthly Amount (₱)', 'number'],
                                                         'uniform_allowance' => ['Uniform Allowance (₱)', 'number'],
+                                                        'night_differential_monthly' => ['Night Differential Pay (Monthly) (₱) — Simple Style only', 'number'],
                                                     ];
                                                 @endphp
                                                 @foreach($fields as $field => $meta)
                                                     @php $inputName = $regionKey.'_'.$field; @endphp
-                                                    @if($field === 'philhealth_monthly' && ($client->billing_style ?? 'contract_based') !== 'simple') @continue @endif
+                                                    @if(in_array($field, ['philhealth_monthly', 'night_differential_monthly'], true) && ($client->billing_style ?? 'contract_based') !== 'simple') @continue @endif
                                                     <div class="form-group mb-2">
                                                         <label for="{{ $inputName }}">{{ $meta[0] }}</label>
                                                         <input type="number" step="0.01" min="0" class="form-control" id="{{ $inputName }}" name="{{ $inputName }}" value="{{ old($inputName, $client->{$inputName}) }}" {{ $field === 'philhealth_monthly' ? '' : 'required' }}>

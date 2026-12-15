@@ -134,14 +134,27 @@ class BillingExcelPreviewService
                     $simpleNdDays = 0;
                     $simpleNdAmount = 0.0;
                     if ($isSimpleBilling && $applyNightDiffPremium) {
-                        // Simple Style bills a fixed three-hour ND premium per qualifying
-                        // attended day. Recorded DTR ND hours identify qualifying days.
+                        // Recorded DTR ND time identifies qualifying attended days.
+                        // When Simple Style Contract Cost Configuration is enabled, use
+                        // the client-entered monthly ND cost divided by 30 as the daily
+                        // ND billing amount. Otherwise retain the existing three-hour
+                        // calculation as the legacy fallback.
+                        $simpleConfig = $guard['simple_contribution_configuration'] ?? null;
+                        $useConfiguredNd = !empty($simpleConfig['enabled']);
+                        $configuredDailyNd = $useConfiguredNd
+                            ? ((float) ($simpleConfig['night_differential_monthly'] ?? 0) / 30)
+                            : null;
+
                         foreach (($guard['days'] ?? []) as $ndDay) {
                             $ndHours = (float) ($ndDay['night_differential_hours'] ?? 0);
                             if ($ndHours <= 0 || empty($ndDay['attended'])) continue;
                             $simpleNdDays++;
-                            $dayRate = (float) ($ndDay['daily_rate'] ?? $daily);
-                            $simpleNdAmount += ($dayRate / 8) * .10 * 3;
+                            if ($useConfiguredNd) {
+                                $simpleNdAmount += $configuredDailyNd;
+                            } else {
+                                $dayRate = (float) ($ndDay['daily_rate'] ?? $daily);
+                                $simpleNdAmount += ($dayRate / 8) * .10 * 3;
+                            }
                         }
                         $regularNd = round($simpleNdAmount, 2);
                         $specialNd = 0.0;

@@ -147,6 +147,7 @@ class BillingGuardBillingDataService
                         'pagibig_monthly' => (float) ($client->{$regionPrefix.'_pagibig_fund'} ?? 0),
                         'ecc_monthly' => (float) ($client->{$regionPrefix.'_ecc_contribution'} ?? 0),
                         'uniform_monthly' => (float) ($client->{$regionPrefix.'_uniform_allowance'} ?? 0),
+                        'night_differential_monthly' => (float) ($client->{$regionPrefix.'_night_differential_monthly'} ?? 0),
                     ] : null;
                     $guard['billing_daily_rate'] = round($dailyRate, 2);
                     $guard['billing_hourly_rate'] = round($dailyRate / 8, 6);
