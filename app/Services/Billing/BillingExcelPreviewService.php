@@ -134,9 +134,8 @@ class BillingExcelPreviewService
                     $simpleNdDays = 0;
                     $simpleNdAmount = 0.0;
                     if ($isSimpleBilling && $applyNightDiffPremium) {
-                        // Simple Style uses a fixed three-hour ND premium per qualifying
-                        // attended day. DTR ND hours determine whether the day qualifies;
-                        // the billed amount is based on 3 hours at the regular 10% rate.
+                        // Simple Style bills a fixed three-hour ND premium per qualifying
+                        // attended day. Recorded DTR ND hours identify qualifying days.
                         foreach (($guard['days'] ?? []) as $ndDay) {
                             $ndHours = (float) ($ndDay['night_differential_hours'] ?? 0);
                             if ($ndHours <= 0 || empty($ndDay['attended'])) continue;
@@ -252,6 +251,50 @@ class BillingExcelPreviewService
                         'retirement_contribution' => ($isContractedPost && $includeRetirement) ? round((float) $cost['retirement_contribution'] / 2, 2) : 0.0,
                     ];
                     if ($isSimpleBilling) {
+                        // Simple Style uses its own monthly contribution amounts when
+                        // Contract Cost Configuration is enabled. Convert monthly
+                        // amounts to a per-attended-day basis; PhilHealth uses the
+                        // Simple Style monthly amount, never the percentage setting.
+                        $simpleConfig = $guard['simple_contribution_configuration'] ?? null;
+                        if (!empty($simpleConfig['enabled'])) {
+                            $attendedDays = array_values(array_filter(
+                                $guard['days'] ?? [],
+                                fn ($day) => !empty($day['attended'])
+                            ));
+
+                            $dailyThirteenth = 0.0;
+                            $dailyFiveDay = 0.0;
+                            $dailyRetirement = 0.0;
+                            foreach ($attendedDays as $attendedDay) {
+                                $attendedRate = (float) ($attendedDay['daily_rate'] ?? $daily);
+                                $dailyThirteenth += ($attendedRate * 365 / 12 / 12 / 30);
+                                $dailyFiveDay += ($attendedRate * 5 / 12 / 30);
+                                $dailyRetirement += ($attendedRate * 22.5 / 12 / 30);
+                            }
+
+                            $attendedCount = count($attendedDays);
+                            $benefitComponents['thirteenth_month_pay'] = round($dailyThirteenth, 2);
+                            $benefitComponents['five_day_incentive'] = round($dailyFiveDay, 2);
+                            $benefitComponents['uniform_allowance'] = round(
+                                ((float) ($simpleConfig['uniform_monthly'] ?? 0) / 30) * $attendedCount, 2
+                            );
+                            $benefitComponents['sss_premium'] = round(
+                                ((float) ($simpleConfig['sss_monthly'] ?? 0) / 30) * $attendedCount, 2
+                            );
+                            $benefitComponents['philhealth'] = round(
+                                ((float) ($simpleConfig['philhealth_monthly'] ?? 0) / 30) * $attendedCount, 2
+                            );
+                            $benefitComponents['pagibig'] = round(
+                                ((float) ($simpleConfig['pagibig_monthly'] ?? 0) / 30) * $attendedCount, 2
+                            );
+                            $benefitComponents['ecc_contribution'] = round(
+                                ((float) ($simpleConfig['ecc_monthly'] ?? 0) / 30) * $attendedCount, 2
+                            );
+                            $benefitComponents['retirement_contribution'] = $includeRetirement
+                                ? round($dailyRetirement, 2)
+                                : 0.0;
+                        }
+
                         // Reconcile cent-level component rounding so the Simple Style
                         // line items add up exactly to the stored subtotal.
                         $lineSubtotal = array_sum($benefitComponents)
