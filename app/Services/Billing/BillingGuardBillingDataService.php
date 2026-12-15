@@ -139,10 +139,14 @@ class BillingGuardBillingDataService
                     ];
                     $guard['simple_contribution_configuration'] = ($client && ($area['billing_style'] ?? 'contract_based') === 'simple') ? [
                         'client_id' => (int) $client->id,
+                        'enabled' => (bool) $client->contract_cost_config_enabled,
                         'region_type' => $regionPrefix,
                         'sss_monthly' => (float) ($client->{$regionPrefix.'_sss_premium'} ?? 0),
+                        // Simple Style has its own monthly PhilHealth amount; do not use the percentage field.
                         'philhealth_monthly' => (float) ($client->{$regionPrefix.'_philhealth_monthly'} ?? 0),
                         'pagibig_monthly' => (float) ($client->{$regionPrefix.'_pagibig_fund'} ?? 0),
+                        'ecc_monthly' => (float) ($client->{$regionPrefix.'_ecc_contribution'} ?? 0),
+                        'uniform_monthly' => (float) ($client->{$regionPrefix.'_uniform_allowance'} ?? 0),
                     ] : null;
                     $guard['billing_daily_rate'] = round($dailyRate, 2);
                     $guard['billing_hourly_rate'] = round($dailyRate / 8, 6);

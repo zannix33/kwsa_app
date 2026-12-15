@@ -85,8 +85,7 @@ class BillingExcelPreviewService
                     $monthly = (float) $guard['contract_cost']['contract_cost_excluding_retirement'];
                     $retirement = (float) $guard['contract_cost']['retirement_contribution'];
                     $isContractedPost = (bool) ($guard['is_contracted_post'] ?? false);
-                    $isSimpleBilling = ($area['billing_style'] ?? 'contract_based') === 'simple';
-                    $halfMonth = (!$isSimpleBilling && $isContractedPost) ? $monthly / 2 : 0.0;
+                    $halfMonth = $isContractedPost ? $monthly / 2 : 0.0;
                     $isAdditionalPost = (bool) ($guard['is_additional_post'] ?? false);
                     // Only days beyond the 15-day contracted allowance are billed as additional post.
                     // The extra-post row must never receive its full attendance count.
@@ -115,7 +114,7 @@ class BillingExcelPreviewService
                             if ($dayOtHours <= 0) continue;
                             if (!empty($day['is_holiday'])) {
                                 $holidayOt += $dayOtHours * $dayHourlyRate * $holidayOtMultiplier;
-                            } elseif (!empty($day['special_holiday'])
+                            } elseif (!empty($day['special_holiday']) || !empty($day['is_rest_day'])
                                 || (\Illuminate\Support\Carbon::parse($day['work_date'])->isSunday()
                                     && !empty($area['apply_special_holiday_premium']))) {
                                 $specialOt += $dayOtHours * $dayHourlyRate * $specialOtMultiplier;
@@ -132,6 +131,7 @@ class BillingExcelPreviewService
                     $specialNd = $applyNightDiffPremium ? (float) $guard['sunday_special_nd_hours'] * ($daily / 8 * $specialOtMultiplier * .10) : 0;
                     $holidayNd = $applyNightDiffPremium ? (float) $guard['legal_holiday_nd_hours'] * ($daily / 8 * $holidayOtMultiplier * .10) : 0;
                     // Simple Style settings are client-specific; Contract-Based keeps its original rules.
+                    $isSimpleBilling = ($area['billing_style'] ?? 'contract_based') === 'simple';
                     $isCebuanaBilling = ($area['billing_style'] ?? 'contract_based') === 'cebuana';
                     $includeRetirement = !$isSimpleBilling || (bool) ($area['include_retirement_contribution'] ?? true);
                     $agencyFeeRate = max(0, min(100, (float) ($area['agency_fee_percentage'] ?? 20))) / 100;
@@ -144,84 +144,14 @@ class BillingExcelPreviewService
                     $penaltyHours = 0.0;
                     $additionalPostAmount = $additionalPostDays * $additionalPostDailyRate;
                     $allowances = $isSimpleBilling ? (float) ($guard['billing_allowance_total'] ?? 0) : 0.0;
-                    $simpleBreakdown = null;
-                    $simpleDayPay = 0.0;
-                    if ($isSimpleBilling) {
-                        $simpleBreakdown = [
-                            'regular_days' => 0, 'regular_pay' => 0.0,
-                            'legal_holiday_days' => 0, 'legal_holiday_pay' => 0.0,
-                            'special_holiday_days' => 0, 'special_holiday_pay' => 0.0,
-                            'sunday_special_days' => 0, 'sunday_special_pay' => 0.0,
-                            'regular_ot_hours' => 0.0, 'regular_ot_amount' => 0.0,
-                            'legal_holiday_ot_hours' => 0.0, 'legal_holiday_ot_amount' => 0.0,
-                            'special_holiday_ot_hours' => 0.0, 'special_holiday_ot_amount' => 0.0,
-                            'sunday_special_ot_hours' => 0.0, 'sunday_special_ot_amount' => 0.0,
-                        ];
-
-                        foreach (($guard['days'] ?? []) as $day) {
-                            if (empty($day['attended'])) continue;
-
-                            $dayRate = (float) ($day['daily_rate'] ?? $daily);
-                            $dayDate = (string) ($day['work_date'] ?? '');
-                            $isSundayWod = $dayDate !== ''
-                                && \Illuminate\Support\Carbon::parse($dayDate)->isSunday()
-                                && !empty($area['apply_special_holiday_premium']);
-
-                            // Classification precedence: legal holiday, actual special holiday,
-                            // Sunday WOD under the client's setting, then regular day.
-                            if (!empty($day['is_holiday'])) {
-                                $category = 'legal_holiday';
-                                $dayPay = $dayRate * 2.0;
-                            } elseif (!empty($day['special_holiday'])) {
-                                $category = 'special_holiday';
-                                $dayPay = $dayRate * 1.30;
-                            } elseif ($isSundayWod) {
-                                $category = 'sunday_special';
-                                $dayPay = $dayRate * 1.30;
-                            } else {
-                                $category = 'regular';
-                                $dayPay = $dayRate;
-                            }
-
-                            $simpleBreakdown[$category.'_days']++;
-                            $simpleBreakdown[$category.'_pay'] += $dayPay;
-                            $simpleDayPay += $dayPay;
-
-                            $hours = (float) ($day['overtime_hours'] ?? 0);
-                            if ($hours > 0) {
-                                $hourly = $dayRate / 8;
-                                if ($category === 'legal_holiday') {
-                                    $simpleBreakdown['legal_holiday_ot_hours'] += $hours;
-                                    $simpleBreakdown['legal_holiday_ot_amount'] += $hours * $hourly * $holidayOtMultiplier;
-                                } elseif ($category === 'special_holiday') {
-                                    $simpleBreakdown['special_holiday_ot_hours'] += $hours;
-                                    $simpleBreakdown['special_holiday_ot_amount'] += $hours * $hourly * $specialOtMultiplier;
-                                } elseif ($category === 'sunday_special') {
-                                    $simpleBreakdown['sunday_special_ot_hours'] += $hours;
-                                    $simpleBreakdown['sunday_special_ot_amount'] += $hours * $hourly * $specialOtMultiplier;
-                                } else {
-                                    $simpleBreakdown['regular_ot_hours'] += $hours;
-                                    $simpleBreakdown['regular_ot_amount'] += $hours * $hourly * $regularOtMultiplier;
-                                }
-                            }
-                        }
-
-                        foreach ($simpleBreakdown as $key => $value) {
-                            if (str_ends_with($key, '_pay') || str_ends_with($key, '_amount') || str_ends_with($key, '_hours')) {
-                                $simpleBreakdown[$key] = round((float) $value, 2);
-                            }
-                        }
-                        $simpleDayPay = round($simpleDayPay, 2);
-                    }
-
-                    $beforeFee = $halfMonth + $simpleDayPay + $additionalPostAmount + $regularOt + $specialOt + $holidayOt
+                    $beforeFee = $halfMonth + $additionalPostAmount + $regularOt + $specialOt + $holidayOt
                         + $regularNd + $specialNd + $holidayNd + $allowances - $deductions;
                     if ($isSimpleBilling) {
                         $beforeFee = round($beforeFee, 2);
                     }
                     $cost = $guard['contract_cost'];
                     $benefitComponents = [
-                        'average_pay_month' => ($isContractedPost && !$isSimpleBilling) ? round((float) $cost['average_pay_month'] / 2, 2) : 0.0,
+                        'average_pay_month' => $isContractedPost ? round((float) $cost['average_pay_month'] / 2, 2) : 0.0,
                         'thirteenth_month_pay' => $isContractedPost ? round((float) $cost['thirteenth_month_pay'] / 2, 2) : 0.0,
                         'five_day_incentive' => $isContractedPost ? round((float) $cost['five_day_incentive'] / 2, 2) : 0.0,
                         'uniform_allowance' => $isContractedPost ? round((float) $cost['uniform_allowance'] / 2, 2) : 0.0,
@@ -231,11 +161,46 @@ class BillingExcelPreviewService
                         'ecc_contribution' => $isContractedPost ? round((float) $cost['ecc_contribution'] / 2, 2) : 0.0,
                         'retirement_contribution' => ($isContractedPost && $includeRetirement) ? round((float) $cost['retirement_contribution'] / 2, 2) : 0.0,
                     ];
+
+                    // When Contract Cost Configuration is enabled for Simple Style,
+                    // calculate each provision per attended day using that day's
+                    // effective PayRate and the selected NCR/Provincial monthly values.
+                    // The Simple Style PhilHealth monthly amount is used directly;
+                    // its percentage setting belongs to Contract-Based billing.
+                    $simpleConfig = $guard['simple_contribution_configuration'] ?? null;
+                    if ($isSimpleBilling && !empty($simpleConfig['enabled']) && $isContractedPost) {
+                        $configuredBenefits = [
+                            'thirteenth_month_pay' => 0.0,
+                            'five_day_incentive' => 0.0,
+                            'uniform_allowance' => 0.0,
+                            'sss_premium' => 0.0,
+                            'philhealth' => 0.0,
+                            'pagibig' => 0.0,
+                            'ecc_contribution' => 0.0,
+                            'retirement_contribution' => 0.0,
+                        ];
+                        foreach (($guard['days'] ?? []) as $attendanceDay) {
+                            if (empty($attendanceDay['attended'])) continue;
+                            $dayRate = (float) ($attendanceDay['daily_rate'] ?? $daily);
+                            $configuredBenefits['thirteenth_month_pay'] += ($dayRate * 365 / 12 / 12 / 30);
+                            $configuredBenefits['five_day_incentive'] += ($dayRate * 5 / 12 / 30);
+                            $configuredBenefits['uniform_allowance'] += ((float) ($simpleConfig['uniform_monthly'] ?? 0) / 30);
+                            $configuredBenefits['sss_premium'] += ((float) ($simpleConfig['sss_monthly'] ?? 0) / 30);
+                            $configuredBenefits['philhealth'] += ((float) ($simpleConfig['philhealth_monthly'] ?? 0) / 30);
+                            $configuredBenefits['pagibig'] += ((float) ($simpleConfig['pagibig_monthly'] ?? 0) / 30);
+                            $configuredBenefits['ecc_contribution'] += ((float) ($simpleConfig['ecc_monthly'] ?? 0) / 30);
+                            if ($includeRetirement) {
+                                $configuredBenefits['retirement_contribution'] += ($dayRate * 22.5 / 12 / 30);
+                            }
+                        }
+                        foreach ($configuredBenefits as $benefitKey => $benefitAmount) {
+                            $benefitComponents[$benefitKey] = round($benefitAmount, 2);
+                        }
+                    }
                     if ($isSimpleBilling) {
                         // Reconcile cent-level component rounding so the Simple Style
                         // line items add up exactly to the stored subtotal.
                         $lineSubtotal = array_sum($benefitComponents)
-                            + round($simpleDayPay, 2)
                             + round($additionalPostAmount, 2)
                             + round($regularOt, 2) + round($specialOt, 2) + round($holidayOt, 2)
                             + round($regularNd, 2) + round($specialNd, 2) + round($holidayNd, 2)
@@ -279,7 +244,6 @@ class BillingExcelPreviewService
                         'benefit_components' => $benefitComponents,
                         'allowances' => round($allowances, 2),
                         'allowance_items' => $isSimpleBilling ? ($guard['billing_allowances'] ?? []) : [],
-                        'simple_breakdown' => $simpleBreakdown,
                         'additional_post_days' => $additionalPostDays,
                         'additional_post_daily_rate' => round($additionalPostDailyRate, 2),
                         'additional_post_amount' => round($additionalPostAmount, 2),
