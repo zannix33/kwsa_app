@@ -31,26 +31,20 @@
         if (hint !== undefined) $('#branchSearchHint').text(hint);
     }
 
-    // Reliable native drag-and-drop, scoped to the current Area + Company.
-    // Save on drop (not dragend) so cancelled drags never submit an order.
+    // Restore the original native row drag-and-drop behavior that worked.
+    // Keep the entire row draggable; the grip icon is a visual cue only.
+    // Reordering is scoped to the current Area + Company.
     var draggedBranchRow = null;
-    var branchDropOccurred = false;
 
     $(document).off('dragstart.branchOrder', '#branches-table tr.branch-item')
         .on('dragstart.branchOrder', '#branches-table tr.branch-item', function (event) {
             var original = event.originalEvent;
-            var target = original && original.target ? original.target : event.target;
-            if (!$(target).closest('.branch-drag-handle').length) {
-                event.preventDefault();
-                return;
-            }
+            if (!original || !original.dataTransfer) return;
+
             draggedBranchRow = this;
-            branchDropOccurred = false;
             $(this).addClass('branch-dragging');
-            if (original && original.dataTransfer) {
-                original.dataTransfer.effectAllowed = 'move';
-                original.dataTransfer.setData('text/plain', String($(this).data('id')));
-            }
+            original.dataTransfer.effectAllowed = 'move';
+            original.dataTransfer.setData('text/plain', String($(this).data('id')));
         });
 
     $(document).off('dragend.branchOrder', '#branches-table tr.branch-item')
@@ -58,51 +52,63 @@
             $(this).removeClass('branch-dragging');
             $('#branches-table tr.branch-item').removeClass('branch-drop-target');
             draggedBranchRow = null;
-            branchDropOccurred = false;
         });
 
     $(document).off('dragover.branchOrder', '#branches-table tr.branch-item')
         .on('dragover.branchOrder', '#branches-table tr.branch-item', function (event) {
             if (!draggedBranchRow || this === draggedBranchRow) return;
-            if (String($(this).attr('data-company-id') || '') !== String($(draggedBranchRow).attr('data-company-id') || '')) return;
+
+            if (String($(this).attr('data-company-id') || '') !==
+                String($(draggedBranchRow).attr('data-company-id') || '')) return;
+
             event.preventDefault();
-            if (event.originalEvent && event.originalEvent.dataTransfer) event.originalEvent.dataTransfer.dropEffect = 'move';
+            if (event.originalEvent && event.originalEvent.dataTransfer) {
+                event.originalEvent.dataTransfer.dropEffect = 'move';
+            }
+
             var bounds = this.getBoundingClientRect();
-            if (event.originalEvent.clientY > bounds.top + bounds.height / 2) $(this).after(draggedBranchRow);
-            else $(this).before(draggedBranchRow);
-            branchDropOccurred = true;
+            if (event.originalEvent.clientY > bounds.top + bounds.height / 2) {
+                $(this).after(draggedBranchRow);
+            } else {
+                $(this).before(draggedBranchRow);
+            }
         });
 
-    // Handle drops on the whole branch table body, including the space after the last row.
-    $(document).off('dragover.branchOrderBody', '#branches-table')
-        .on('dragover.branchOrderBody', '#branches-table', function (event) {
+    // Save after the drop has completed. The row handler preserves the
+    // original working behavior; dragend only performs visual cleanup.
+    $(document).off('drop.branchOrder', '#branches-table tr.branch-item')
+        .on('drop.branchOrder', '#branches-table tr.branch-item', function (event) {
             if (!draggedBranchRow) return;
-            event.preventDefault();
-            if (event.originalEvent && event.originalEvent.dataTransfer) event.originalEvent.dataTransfer.dropEffect = 'move';
-        });
 
-    $(document).off('drop.branchOrder', '#branches-table')
-        .on('drop.branchOrder', '#branches-table', function (event) {
-            if (!draggedBranchRow) return;
             event.preventDefault();
+
             var areaId = window.currentBranchAreaId;
             var companyId = $(draggedBranchRow).attr('data-company-id') || '';
             var branchIds = $('#branches-table tr.branch-item').filter(function () {
                 return String($(this).attr('data-company-id') || '') === String(companyId);
-            }).map(function () { return Number($(this).data('id')); }).get();
+            }).map(function () {
+                return Number($(this).data('id'));
+            }).get();
+
             if (!areaId || !branchIds.length) return;
 
             $('#branchSearchHint').text('Saving branch order...');
-            var csrfToken = $('meta[name="_token"]').attr('content');
+
+            // Use both Laravel's standard form token and the explicit header.
+            // This keeps compatibility with the existing web middleware/session.
+            var csrfToken = $('meta[name="csrf-token"]').attr('content') ||
+                $('input[name="_token"]').first().val() || '';
+
             $.ajax({
                 url: '/areas/' + encodeURIComponent(areaId) + '/branches/reorder',
                 type: 'POST',
                 dataType: 'json',
                 headers: {
-                    'X-CSRF-TOKEN': csrfToken || '',
+                    'X-CSRF-TOKEN': csrfToken,
                     'Accept': 'application/json'
                 },
                 data: {
+                    _token: csrfToken,
                     company_id: companyId === '' ? '' : companyId,
                     branch_ids: branchIds
                 },
@@ -111,8 +117,11 @@
                 },
                 error: function (xhr) {
                     var message = xhr.status === 419
-                        ? 'Your session or security token expired. Please refresh the page, sign in again if needed, and retry.'
-                        : (xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Unable to save branch order.');
+                        ? 'Your session or security token expired. Refresh the page and sign in again if needed.'
+                        : (xhr.responseJSON && xhr.responseJSON.message
+                            ? xhr.responseJSON.message
+                            : 'Unable to save branch order.');
+
                     alert(message);
                     loadBranches(areaId, selectedBranchId);
                 }
@@ -215,7 +224,7 @@
                         style="cursor:pointer;">
 
                         <td>
-                            <span class="branch-drag-handle text-muted mr-2" draggable="true" title="Drag to reorder within this company" style="cursor:grab; user-select:none;"><i class="fa fa-grip-vertical"></i></span>
+                            <span class="branch-drag-handle text-muted mr-2" title="Drag to reorder within this company" style="cursor:grab; user-select:none;"><i class="fa fa-grip-vertical"></i></span>
                             <strong>${escapeHtml(branch.name ?? '')} ${branch.company_name ? '<span class=\"badge badge-info ml-1\">' + escapeHtml(branch.company_name) + '</span>' : '<span class=\"badge badge-light ml-1\">Unassigned</span>'}</strong>
 
                             <br>
