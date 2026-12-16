@@ -113,50 +113,16 @@
             </div>
         </div>
 
-        <style>
-            /* Keep the Contract Cost Configuration form inside the viewport.
-               The form wrapper must be a flex column so only the modal body scrolls. */
-            #contractCostSettingsModal .contract-cost-modal-dialog {
-                max-height: calc(100vh - 1rem);
-                margin-top: .5rem;
-                margin-bottom: .5rem;
-            }
-            #contractCostSettingsModal .contract-cost-modal-content {
-                display: flex;
-                flex-direction: column;
-                height: calc(100vh - 1rem);
-                max-height: calc(100vh - 1rem);
-                overflow: hidden;
-            }
-            #contractCostSettingsModal .contract-cost-modal-form {
-                display: flex;
-                flex: 1 1 auto;
-                flex-direction: column;
-                min-height: 0;
-                overflow: hidden;
-            }
-            #contractCostSettingsModal .modal-header,
-            #contractCostSettingsModal .modal-footer {
-                flex: 0 0 auto;
-            }
-            #contractCostSettingsModal .modal-body {
-                flex: 1 1 auto;
-                min-height: 0;
-                overflow-y: auto;
-                overscroll-behavior: contain;
-            }
-        </style>
-
         <div class="modal fade" id="contractCostSettingsModal" tabindex="-1" role="dialog" aria-labelledby="contractCostSettingsTitle" aria-hidden="true">
-            <div class="modal-dialog modal-xl modal-dialog-scrollable contract-cost-modal-dialog" role="document">
-                <div class="modal-content contract-cost-modal-content">
-                    <form class="contract-cost-modal-form" method="POST" action="{{ route('clients.contract-cost-settings.update', $client) }}">
+            <div class="modal-dialog modal-xl contract-cost-modal-dialog" role="document" style="width:calc(100vw - 2rem); max-width:1400px; margin:1rem auto;">
+                <div class="modal-content contract-cost-modal-content" style="height:calc(100vh - 2rem); max-height:calc(100vh - 2rem); display:flex; flex-direction:column;">
+                    <form class="contract-cost-modal-form" method="POST" action="{{ route('clients.contract-cost-settings.update', $client) }}" style="display:flex; flex:1 1 auto; flex-direction:column; min-height:0;">
                         @csrf @method('PUT')
-                        <div class="modal-header">
+                        <div class="modal-header" style="flex:0 0 auto;">
                             <h5 class="modal-title" id="contractCostSettingsTitle">{{ $client->name }} — Contract Cost Settings</h5>
                             <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
                         </div>
-                        <div class="modal-body">
+                        <div class="modal-body contract-cost-modal-body" style="flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch;">
                             <div class="alert alert-info">Minimum wage is not configured here. It is retrieved from the PayRates table based on the area's region and applicable rate date. These settings only define the client's contract contributions and allowances.</div>
                             <div class="form-group">
                                 <label for="contract_cost_config_enabled">Use client-specific contract cost configuration?</label>
@@ -196,7 +162,7 @@
                                 @endforeach
                             </div>
                         </div>
-                        <div class="modal-footer">
+                        <div class="modal-footer" style="flex:0 0 auto;">
                             <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
                             <button type="submit" class="btn btn-primary">Save Configuration</button>
                         </div>
