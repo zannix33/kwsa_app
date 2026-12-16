@@ -31,49 +31,89 @@
         if (hint !== undefined) $('#branchSearchHint').text(hint);
     }
 
-    // Native drag-and-drop keeps branch ordering independent for each Area + Company.
+    // Reliable native drag-and-drop, scoped to the current Area + Company.
+    // Save on drop (not dragend) so cancelled drags never submit an order.
     var draggedBranchRow = null;
+    var branchDropOccurred = false;
+
     $(document).off('dragstart.branchOrder', '#branches-table tr.branch-item')
         .on('dragstart.branchOrder', '#branches-table tr.branch-item', function (event) {
+            var original = event.originalEvent;
+            var target = original && original.target ? original.target : event.target;
+            if (!$(target).closest('.branch-drag-handle').length) {
+                event.preventDefault();
+                return;
+            }
             draggedBranchRow = this;
+            branchDropOccurred = false;
             $(this).addClass('branch-dragging');
-            event.originalEvent.dataTransfer.effectAllowed = 'move';
-            event.originalEvent.dataTransfer.setData('text/plain', $(this).data('id'));
+            if (original && original.dataTransfer) {
+                original.dataTransfer.effectAllowed = 'move';
+                original.dataTransfer.setData('text/plain', String($(this).data('id')));
+            }
         });
+
     $(document).off('dragend.branchOrder', '#branches-table tr.branch-item')
         .on('dragend.branchOrder', '#branches-table tr.branch-item', function () {
             $(this).removeClass('branch-dragging');
             $('#branches-table tr.branch-item').removeClass('branch-drop-target');
             draggedBranchRow = null;
+            branchDropOccurred = false;
         });
+
     $(document).off('dragover.branchOrder', '#branches-table tr.branch-item')
         .on('dragover.branchOrder', '#branches-table tr.branch-item', function (event) {
             if (!draggedBranchRow || this === draggedBranchRow) return;
             if (String($(this).attr('data-company-id') || '') !== String($(draggedBranchRow).attr('data-company-id') || '')) return;
             event.preventDefault();
+            if (event.originalEvent && event.originalEvent.dataTransfer) event.originalEvent.dataTransfer.dropEffect = 'move';
             var bounds = this.getBoundingClientRect();
             if (event.originalEvent.clientY > bounds.top + bounds.height / 2) $(this).after(draggedBranchRow);
             else $(this).before(draggedBranchRow);
+            branchDropOccurred = true;
         });
-    $(document).off('drop.branchOrder', '#branches-table tr.branch-item')
-        .on('drop.branchOrder', '#branches-table tr.branch-item', function (event) {
+
+    // Handle drops on the whole branch table body, including the space after the last row.
+    $(document).off('dragover.branchOrderBody', '#branches-table')
+        .on('dragover.branchOrderBody', '#branches-table', function (event) {
             if (!draggedBranchRow) return;
             event.preventDefault();
+            if (event.originalEvent && event.originalEvent.dataTransfer) event.originalEvent.dataTransfer.dropEffect = 'move';
+        });
+
+    $(document).off('drop.branchOrder', '#branches-table')
+        .on('drop.branchOrder', '#branches-table', function (event) {
+            if (!draggedBranchRow) return;
+            event.preventDefault();
+            var areaId = window.currentBranchAreaId;
             var companyId = $(draggedBranchRow).attr('data-company-id') || '';
             var branchIds = $('#branches-table tr.branch-item').filter(function () {
                 return String($(this).attr('data-company-id') || '') === String(companyId);
             }).map(function () { return Number($(this).data('id')); }).get();
-            var areaId = window.currentBranchAreaId;
             if (!areaId || !branchIds.length) return;
+
             $('#branchSearchHint').text('Saving branch order...');
+            var csrfToken = $('meta[name="_token"]').attr('content');
             $.ajax({
-                url: '/areas/' + areaId + '/branches/reorder',
+                url: '/areas/' + encodeURIComponent(areaId) + '/branches/reorder',
                 type: 'POST',
                 dataType: 'json',
-                data: { company_id: companyId === '' ? null : companyId, branch_ids: branchIds, _token: $('meta[name="csrf-token"]').attr('content') },
-                success: function () { $('#branchSearchHint').text('Branch order saved.'); },
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken || '',
+                    'Accept': 'application/json'
+                },
+                data: {
+                    company_id: companyId === '' ? '' : companyId,
+                    branch_ids: branchIds
+                },
+                success: function () {
+                    $('#branchSearchHint').text('Branch order saved.');
+                },
                 error: function (xhr) {
-                    alert(xhr.responseJSON?.message || 'Unable to save branch order.');
+                    var message = xhr.status === 419
+                        ? 'Your session or security token expired. Please refresh the page, sign in again if needed, and retry.'
+                        : (xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Unable to save branch order.');
+                    alert(message);
                     loadBranches(areaId, selectedBranchId);
                 }
             });
@@ -175,7 +215,7 @@
                         style="cursor:pointer;">
 
                         <td>
-                            <span class="branch-drag-handle text-muted mr-2" title="Drag to reorder within this company" style="cursor:grab; user-select:none;"><i class="fa fa-grip-vertical"></i></span>
+                            <span class="branch-drag-handle text-muted mr-2" draggable="true" title="Drag to reorder within this company" style="cursor:grab; user-select:none;"><i class="fa fa-grip-vertical"></i></span>
                             <strong>${escapeHtml(branch.name ?? '')} ${branch.company_name ? '<span class=\"badge badge-info ml-1\">' + escapeHtml(branch.company_name) + '</span>' : '<span class=\"badge badge-light ml-1\">Unassigned</span>'}</strong>
 
                             <br>
