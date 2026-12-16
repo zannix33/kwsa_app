@@ -93,7 +93,10 @@ class AreaController extends Controller
         return response()->json(
 
             $area->branches()
-                ->orderBy('name')
+                ->orderByRaw('CASE WHEN company_id IS NULL THEN 1 ELSE 0 END')
+                ->orderBy('company_id')
+                ->orderBy('sort_order')
+                ->orderBy('id')
                 ->with('company:id,name')
                 ->get([
                     'id',
@@ -110,7 +113,8 @@ class AreaController extends Controller
                     'is_closed_saturday',
                     'is_closed_sunday',
                     'company_id',
-                    'assigned_guard_count'
+                    'assigned_guard_count',
+                    'sort_order'
                 ])->map(function ($branch) {
                     $branch->company_name = optional($branch->company)->name;
                     return $branch;

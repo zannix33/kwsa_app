@@ -30,6 +30,54 @@
         $('#branchSearch, #clearBranchSearch').prop('disabled', !enabled);
         if (hint !== undefined) $('#branchSearchHint').text(hint);
     }
+
+    // Native drag-and-drop keeps branch ordering independent for each Area + Company.
+    var draggedBranchRow = null;
+    $(document).off('dragstart.branchOrder', '#branches-table tr.branch-item')
+        .on('dragstart.branchOrder', '#branches-table tr.branch-item', function (event) {
+            draggedBranchRow = this;
+            $(this).addClass('branch-dragging');
+            event.originalEvent.dataTransfer.effectAllowed = 'move';
+            event.originalEvent.dataTransfer.setData('text/plain', $(this).data('id'));
+        });
+    $(document).off('dragend.branchOrder', '#branches-table tr.branch-item')
+        .on('dragend.branchOrder', '#branches-table tr.branch-item', function () {
+            $(this).removeClass('branch-dragging');
+            $('#branches-table tr.branch-item').removeClass('branch-drop-target');
+            draggedBranchRow = null;
+        });
+    $(document).off('dragover.branchOrder', '#branches-table tr.branch-item')
+        .on('dragover.branchOrder', '#branches-table tr.branch-item', function (event) {
+            if (!draggedBranchRow || this === draggedBranchRow) return;
+            if (String($(this).attr('data-company-id') || '') !== String($(draggedBranchRow).attr('data-company-id') || '')) return;
+            event.preventDefault();
+            var bounds = this.getBoundingClientRect();
+            if (event.originalEvent.clientY > bounds.top + bounds.height / 2) $(this).after(draggedBranchRow);
+            else $(this).before(draggedBranchRow);
+        });
+    $(document).off('drop.branchOrder', '#branches-table tr.branch-item')
+        .on('drop.branchOrder', '#branches-table tr.branch-item', function (event) {
+            if (!draggedBranchRow) return;
+            event.preventDefault();
+            var companyId = $(draggedBranchRow).attr('data-company-id') || '';
+            var branchIds = $('#branches-table tr.branch-item').filter(function () {
+                return String($(this).attr('data-company-id') || '') === String(companyId);
+            }).map(function () { return Number($(this).data('id')); }).get();
+            var areaId = window.currentBranchAreaId;
+            if (!areaId || !branchIds.length) return;
+            $('#branchSearchHint').text('Saving branch order...');
+            $.ajax({
+                url: '/areas/' + areaId + '/branches/reorder',
+                type: 'POST',
+                dataType: 'json',
+                data: { company_id: companyId === '' ? null : companyId, branch_ids: branchIds, _token: $('meta[name="csrf-token"]').attr('content') },
+                success: function () { $('#branchSearchHint').text('Branch order saved.'); },
+                error: function (xhr) {
+                    alert(xhr.responseJSON?.message || 'Unable to save branch order.');
+                    loadBranches(areaId, selectedBranchId);
+                }
+            });
+        });
 </script>
 
 <script>
@@ -45,6 +93,7 @@
 
     function loadBranches(areaId, selectedId = null)
     {
+        window.currentBranchAreaId = areaId || null;
 
         if (!areaId) {
 
@@ -99,9 +148,16 @@
 
                 }
 
+                let previousCompanyGroup = null;
                 $.each(branches, function (index, branch) {
 
                     let active = '';
+                    let companyGroup = branch.company_id == null ? '' : String(branch.company_id);
+                    if (companyGroup !== previousCompanyGroup) {
+                        let groupLabel = branch.company_name || 'Unassigned Company';
+                        html += `<tr class="branch-company-heading" data-company-heading="${escapeHtml(companyGroup)}"><td colspan="3" class="bg-light font-weight-bold text-muted">${escapeHtml(groupLabel)}</td></tr>`;
+                        previousCompanyGroup = companyGroup;
+                    }
 
                     if (selectedId && selectedId == branch.id) {
 
@@ -113,13 +169,13 @@
 
                     html += `
 
-                    <tr class="branch-item ${active}"
-                        data-id="${branch.id}"
+                    <tr class="branch-item ${active}" draggable="true"
+                        data-id="${branch.id}" data-company-id="${branch.company_id ?? ''}" data-sort-order="${branch.sort_order ?? 0}"
                         data-search="${escapeHtml([branch.name, branch.address, branch.baranggay, branch.province, branch.company_name].filter(Boolean).join(' '))}"
                         style="cursor:pointer;">
 
                         <td>
-
+                            <span class="branch-drag-handle text-muted mr-2" title="Drag to reorder within this company" style="cursor:grab; user-select:none;"><i class="fa fa-grip-vertical"></i></span>
                             <strong>${escapeHtml(branch.name ?? '')} ${branch.company_name ? '<span class=\"badge badge-info ml-1\">' + escapeHtml(branch.company_name) + '</span>' : '<span class=\"badge badge-light ml-1\">Unassigned</span>'}</strong>
 
                             <br>
@@ -184,7 +240,7 @@
                 });
 
                 $('#branches-table').html(html);
-                setBranchSearchState(true, branches.length + ' branch(es) in this Area.');
+                setBranchSearchState(true, branches.length + ' branch(es). Drag the handle to reorder within each company.');
                 applyBranchSearch();
 
                 /*

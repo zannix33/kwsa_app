@@ -23,7 +23,15 @@ class BillingExcelPreviewService
             }));
             // Keep branch-assigned groups first and branchless area personnel last.
             usort($area['branches'], function ($a, $b) {
-                return (int) !empty($a['is_individual_posts']) <=> (int) !empty($b['is_individual_posts']);
+                // Company groups first; branches retain their saved order within each area/company.
+                $aIndividual = (int) !empty($a['is_individual_posts']);
+                $bIndividual = (int) !empty($b['is_individual_posts']);
+                if ($aIndividual !== $bIndividual) return $aIndividual <=> $bIndividual;
+                $company = strcasecmp((string) ($a['company_name'] ?? ''), (string) ($b['company_name'] ?? ''));
+                if ($company !== 0) return $company;
+                $order = (int) ($a['branch_sort_order'] ?? PHP_INT_MAX) <=> (int) ($b['branch_sort_order'] ?? PHP_INT_MAX);
+                if ($order !== 0) return $order;
+                return (int) ($a['branch_id'] ?? 0) <=> (int) ($b['branch_id'] ?? 0);
             });
             return $area;
         }, $data['areas']);

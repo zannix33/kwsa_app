@@ -53,6 +53,7 @@ class BranchController extends Controller
         }
 
         $validated['assigned_guard_count'] = (int) ($validated['assigned_guard_count'] ?? 1);
+        $validated['sort_order'] = ((int) Branch::where('area_id', $validated['area_id'])->where('company_id', $validated['company_id'] ?? null)->max('sort_order')) + 1;
         $validated['is_closed_saturday'] = $request->boolean('is_closed_saturday');
         $validated['is_closed_sunday'] = $request->boolean('is_closed_sunday');
 
@@ -114,6 +115,11 @@ class BranchController extends Controller
         $validated['is_closed_saturday'] = $request->boolean('is_closed_saturday');
         $validated['is_closed_sunday'] = $request->boolean('is_closed_sunday');
 
+        $newCompanyId = $validated['company_id'] ?? null;
+        if ((string) $newCompanyId !== (string) $branch->company_id) {
+            $validated['sort_order'] = ((int) Branch::where('area_id', $branch->area_id)->where('company_id', $newCompanyId)->where('id', '!=', $branch->id)->max('sort_order')) + 1;
+        }
+
         $branch->update($validated);
 
         return response()->json([
@@ -163,12 +169,38 @@ class BranchController extends Controller
         }
 
         $branch->area_id = $destinationArea->id;
+        $branch->sort_order = ((int) Branch::where('area_id', $destinationArea->id)->where('company_id', $branch->company_id)->max('sort_order')) + 1;
         $branch->save();
 
         return response()->json([
             'success' => true,
             'message' => 'Branch moved successfully. Assigned guards and branch-linked records were retained.',
         ]);
+    }
+
+
+    /** Persist drag-and-drop order within one area and company. */
+    public function reorderInArea(Request $request, \App\Models\Area $area)
+    {
+        $validated = $request->validate([
+            'company_id' => 'nullable|integer',
+            'branch_ids' => 'required|array|min:1',
+            'branch_ids.*' => 'required|integer|distinct|exists:branches,id',
+        ]);
+
+        $companyId = $validated['company_id'] ?? null;
+        $branches = Branch::where('area_id', $area->id)->where('company_id', $companyId)
+            ->whereIn('id', $validated['branch_ids'])->get()->keyBy('id');
+
+        abort_unless($branches->count() === count($validated['branch_ids']), 422, 'The selected branches must belong to the same area and company.');
+
+        DB::transaction(function () use ($validated, $branches) {
+            foreach ($validated['branch_ids'] as $index => $id) {
+                $branches[$id]->update(['sort_order' => $index + 1]);
+            }
+        });
+
+        return response()->json(['success' => true, 'message' => 'Branch order saved.']);
     }
 
     /**

@@ -121,6 +121,7 @@ class BillingGuardDetailService
                 $areas[$areaKey]['branches'][$branchKey] = [
                     'branch_id' => $branch?->id,
                     'branch_name' => $branch ? $branch->name : 'Individual posts',
+                    'branch_sort_order' => $branch ? (int) ($branch->sort_order ?? 0) : PHP_INT_MAX,
                     'company_id' => $companyId,
                     'company_name' => optional($company)->name,
                     'is_individual_posts' => !$branch,

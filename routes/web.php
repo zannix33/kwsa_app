@@ -98,6 +98,9 @@ Route::group(['middleware' => ['auth']], function () {
 
     Route::get('/areas/{area}/branches', [\App\Http\Controllers\AreaController::class, 'branches']);
 
+    Route::post('/areas/{area}/branches/reorder', [\App\Http\Controllers\BranchController::class, 'reorderInArea'])
+        ->name('areas.branches.reorder');
+
     Route::get('/areas/{area}/guards', [\App\Http\Controllers\AreaController::class, 'guards']);
 
     Route::get('/areas/{area}/available-guards', [\App\Http\Controllers\AreaController::class, 'availableGuards'])
